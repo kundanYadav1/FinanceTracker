@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FinanceTracker",
+    "name": "Kosh",
     "slug": "FinanceTracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,6 +13,7 @@
         "foregroundImage": "./assets/images/kosh/kosh-adaptive-foreground-1024.png",
         "monochromeImage": "./assets/images/kosh/kosh-monochrome-1024.png"
       },
+      "allowBackup": false,
       "predictiveBackGestureEnabled": false,
       "package": "com.kundan2001.kosh"
     },

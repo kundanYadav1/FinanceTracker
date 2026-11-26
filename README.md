@@ -1,56 +1,38 @@
-# Welcome to your Expo app 👋
+# Kosh
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Kosh is a local-first personal finance tracker for Android (React Native / Expo). It records expenses and income, tracks monthly and category budgets and savings goals, and gives rule-based, explainable spending suggestions. There is no account, no server and no analytics: your data stays in a SQLite database on your device.
 
-## Get started
+## Privacy stance
 
-1. Install dependencies
+- Data is stored only on the device. Nothing is uploaded.
+- The database is **not encrypted**. An optional app PIN and biometric lock guard access to the app screens.
+- Android cloud backup is disabled (`allowBackup: false`). Moving to a new phone via device-to-device transfer is not blocked by this setting.
+- Export (JSON backup, CSV) writes an **unencrypted** file you choose where to share.
+- Settings → Data → Delete all data removes everything Kosh stored.
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Setup
 
 ```bash
-npm run reset-project
+npm install
+npx expo run:android      # native dev build (Expo Go is not supported)
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+## Commands
 
-### Other setup steps
+| Command | Purpose |
+|---|---|
+| `npm test` | Jest unit and component tests |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npx expo lint` | ESLint |
+| `npx expo-doctor` | Project health check |
+| `eas build -p android --profile preview` | Installable APK for device testing |
+| `eas build -p android --profile production` | Play Store app bundle (AAB) |
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+## Documentation
 
-## Learn more
+Development follows SPEC → DESIGN → TASK → BUILD → TEST (see `AGENTS.md`).
 
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+- `docs/requirements/` product requirements
+- `docs/specs/`, `docs/design/`, `docs/decisions/` specs, design and ADRs
+- `docs/tasks/` task plan; `docs/tests/` verification evidence
+- `docs/release/` privacy policy, store listing, release checklist
