@@ -11,7 +11,7 @@ Kosh keeps your money tracking on your phone, not on a server. Log expenses and 
 Note: data is not encrypted at rest; exported files are unencrypted.
 
 ## Data safety form (answers to verify before submitting)
-- Data collected: **None**. Data shared: **None**.
+- Data collected: anonymous app-open event (device/other IDs, app activity) if analytics is enabled; no financial data. Opt-out in app.
 - Data encrypted in transit: not applicable (no network use by the app).
 - Users can request deletion: in-app Delete all data / uninstall.
 - Ads: none. Financial features declaration: personal tracking only; no payments, loans or banking.

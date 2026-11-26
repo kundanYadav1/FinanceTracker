@@ -51,7 +51,8 @@
         {
           "faceIDPermission": "Allow Kosh to use Face ID to unlock the app."
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -62,6 +63,12 @@
       "eas": {
         "projectId": "b7e0d3c4-44e0-4512-b35a-516857ff970f"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b7e0d3c4-44e0-4512-b35a-516857ff970f"
     }
   }
 }

@@ -18,6 +18,7 @@ import {
   refreshNotifications,
   requestPermission,
 } from '@/services/notifications/scheduler';
+import { initAnalytics } from '@/services/analytics/analytics';
 import { purgeStaleExports } from '@/services/data/exportService';
 import { useAppStore } from '@/store/appStore';
 import { useLockStore } from '@/store/lockStore';
@@ -55,6 +56,7 @@ export default function TabLayout() {
       setStartupFailed(true);
     });
     purgeStaleExports();
+    void initAnalytics();
   }, [load, attempt]);
 
   // Start the session with amounts masked when the user asked for it (once, after both stores are ready).

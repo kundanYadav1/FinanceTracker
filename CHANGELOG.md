@@ -11,6 +11,7 @@
 - Local reminders and budget/goal alerts
 - App PIN and biometric lock, privacy cover, hide amounts
 - JSON backup, CSV export, restore, delete all data
+- Over-the-air JS updates (EAS Update) and anonymous, opt-out usage counting (PostHog)
 - Dark mode, error recovery screen, virtualised transaction history
 
 ### Not included

@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Switch, View } from 'react-native';
 
 import { Button, Card, KText, Screen, SectionHeading } from '@/components/kosh/kosh';
 import { Space } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+import { analyticsAvailable, isAnalyticsEnabled, setAnalyticsEnabled } from '@/services/analytics/analytics';
 import { useLockStore } from '@/store/lockStore';
 
 export default function PrivacyScreen() {
@@ -11,6 +13,11 @@ export default function PrivacyScreen() {
   const theme = useTheme();
   const settings = useLockStore((s) => s.settings);
   const update = useLockStore((s) => s.updateSettings);
+
+  const [analyticsOn, setAnalyticsOn] = useState(false);
+  useEffect(() => {
+    void isAnalyticsEnabled().then(setAnalyticsOn);
+  }, []);
 
   const save = (partial: Parameters<typeof update>[0]) =>
     update(partial).catch(() => Alert.alert('Not saved', 'Your setting could not be saved. Please try again.'));
@@ -46,11 +53,31 @@ export default function PrivacyScreen() {
             trackColor={{ true: theme.brand, false: theme.lineStrong }}
           />
         </View>
+        {analyticsAvailable() ? (
+          <View style={styles.row}>
+            <View style={{ flex: 1, gap: 2 }}>
+              <KText variant="bodyStrong">Share anonymous usage</KText>
+              <KText variant="caption">
+                Counts that the app was opened so the developer knows how many people use it. No amounts,
+                notes or personal details are ever sent.
+              </KText>
+            </View>
+            <Switch
+              accessibilityLabel="Share anonymous usage"
+              value={analyticsOn}
+              onValueChange={(v) => {
+                setAnalyticsOn(v);
+                void setAnalyticsEnabled(v);
+              }}
+              trackColor={{ true: theme.brand, false: theme.lineStrong }}
+            />
+          </View>
+        ) : null}
       </Card>
 
       <SectionHeading>How your data is handled</SectionHeading>
       <Card style={{ gap: Space.s3 }}>
-        <KText variant="body">• Everything stays on this device. Kosh has no account, no server and no analytics.</KText>
+        <KText variant="body">• Everything stays on this device. Kosh has no account and no server. Your records are never uploaded.</KText>
         <KText variant="body">
           • Data is stored in the app’s private storage. It is not encrypted by Kosh itself; your phone’s own
           encryption protects it while the phone is locked.
@@ -60,6 +87,11 @@ export default function PrivacyScreen() {
           • To protect against loss, export a backup from Data &amp; backup. Backup and CSV files are not encrypted, so
           share them only somewhere you trust.
         </KText>
+        {analyticsAvailable() ? (
+          <KText variant="body">
+            • The only thing that leaves the device is an anonymous “app opened” count, which you can turn off above.
+          </KText>
+        ) : null}
         <KText variant="body">• Notifications never show amounts or names.</KText>
       </Card>
 
