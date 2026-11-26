@@ -46,7 +46,6 @@ export default function TabLayout() {
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setStartupFailed(false);
     load().catch((e) => {
       console.error('Failed to load local data', e);
       setStartupFailed(true);
@@ -120,7 +119,10 @@ export default function TabLayout() {
       <ErrorScreen
         title="Couldn't open your data"
         message="Kosh couldn't read its local database. Your data has not been deleted. Try again, or restart the app."
-        onRetry={() => setAttempt((n) => n + 1)}
+        onRetry={() => {
+          setStartupFailed(false);
+          setAttempt((n) => n + 1);
+        }}
       />
     );
   }
