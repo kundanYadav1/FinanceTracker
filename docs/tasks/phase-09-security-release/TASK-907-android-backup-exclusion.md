@@ -67,7 +67,7 @@ SEC §2: set `android.allowBackup: false` in app config; Expo docs state no back
 ```bash
 npx expo-doctor
 npx expo run:android
-adb shell bmgr backupnow com.kundan2001.FinanceTracker
+adb shell bmgr backupnow com.kundan2001.kosh
 ```
 
 ## 11. Definition of Done

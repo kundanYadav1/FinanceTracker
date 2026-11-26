@@ -14,7 +14,7 @@
         "monochromeImage": "./assets/images/kosh/kosh-monochrome-1024.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.kundan2001.FinanceTracker"
+      "package": "com.kundan2001.kosh"
     },
     "web": {
       "output": "static",
