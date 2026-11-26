@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { Button, Card, KText, Screen, SectionHeading } from '@/components/kosh/kosh';
+import { Button, Card, KText, LoadingState, Screen, SectionHeading } from '@/components/kosh/kosh';
 import { PinEntryModal } from '@/components/lock/PinEntryModal';
 import { Space } from '@/constants/theme';
 import { remainingLockoutSec } from '@/domain/lock/policy';
@@ -100,6 +100,8 @@ export default function DataScreen() {
       <KText variant="caption">
         Kosh keeps your data only on this device. Back it up so a lost or reset phone does not lose it.
       </KText>
+
+      {busy ? <LoadingState message="Working… keep Kosh open" /> : null}
 
       <SectionHeading>Export</SectionHeading>
       <Card style={{ gap: Space.s3 }}>
