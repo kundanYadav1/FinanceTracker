@@ -171,7 +171,7 @@ export function summarize(b: BackupFile): BackupSummary {
  * (they never echo file content, so no financial data leaks into UI or logs).
  */
 export function parseBackup(text: string, supportedSchemaVersion: number): ParseResult {
-  if (text.length > MAX_BACKUP_BYTES) return { ok: false, error: 'This file is too large to be a eKosh backup.' };
+  if (text.length > MAX_BACKUP_BYTES) return { ok: false, error: 'This file is too large to be a Kosh backup.' };
 
   let raw: unknown;
   try {
@@ -180,14 +180,14 @@ export function parseBackup(text: string, supportedSchemaVersion: number): Parse
     return { ok: false, error: 'This file is not valid JSON.' };
   }
   if (typeof raw !== 'object' || raw === null || (raw as { format?: unknown }).format !== BACKUP_FORMAT) {
-    return { ok: false, error: 'This is not a eKosh backup file.' };
+    return { ok: false, error: 'This is not a Kosh backup file.' };
   }
   const header = raw as { formatVersion?: unknown; schemaVersion?: unknown };
   if (typeof header.formatVersion !== 'number' || header.formatVersion > BACKUP_FORMAT_VERSION) {
-    return { ok: false, error: 'This backup was made by a newer version of eKosh. Update the app and try again.' };
+    return { ok: false, error: 'This backup was made by a newer version of Kosh. Update the app and try again.' };
   }
   if (typeof header.schemaVersion === 'number' && header.schemaVersion > supportedSchemaVersion) {
-    return { ok: false, error: 'This backup was made by a newer version of eKosh. Update the app and try again.' };
+    return { ok: false, error: 'This backup was made by a newer version of Kosh. Update the app and try again.' };
   }
 
   const parsed = backupSchema.safeParse(raw);

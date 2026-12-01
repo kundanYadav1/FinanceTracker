@@ -3,7 +3,7 @@ import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
 /** The Kosh mark (from the design system's `kosh-icon.svg`): cream K on a teal tile with a marigold coin. */
 export function KoshLogo({ size = 40 }: { size?: number }) {
   return (
-    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="eKosh">
+    <Svg width={size} height={size} viewBox="0 0 512 512" accessibilityLabel="Kosh">
       <Rect width={512} height={512} rx={112} fill="#0E5A52" />
       <G transform="translate(-11 5)">
         <G fill="none" stroke="#F6F3EC" strokeWidth={60} strokeLinecap="round" strokeLinejoin="round">

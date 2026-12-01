@@ -98,10 +98,10 @@ export default function DataScreen() {
         Data &amp; backup
       </KText>
       <KText variant="caption">
-        eKosh keeps your data only on this device. Back it up so a lost or reset phone does not lose it.
+        Kosh keeps your data only on this device. Back it up so a lost or reset phone does not lose it.
       </KText>
 
-      {busy ? <LoadingState message="Working… keep eKosh open" /> : null}
+      {busy ? <LoadingState message="Working… keep Kosh open" /> : null}
 
       <SectionHeading>Export</SectionHeading>
       <Card style={{ gap: Space.s3 }}>
@@ -116,7 +116,7 @@ export default function DataScreen() {
       </Card>
       <Card style={{ gap: Space.s3 }}>
         <KText variant="bodyStrong">Transactions (CSV)</KText>
-        <KText variant="caption">For spreadsheets. Cannot be restored into eKosh.</KText>
+        <KText variant="caption">For spreadsheets. Cannot be restored into Kosh.</KText>
         <Button
           variant="secondary"
           disabled={busy}
@@ -128,7 +128,7 @@ export default function DataScreen() {
       <SectionHeading>Restore</SectionHeading>
       <Card style={{ gap: Space.s3 }}>
         <KText variant="caption">
-          Choose a eKosh backup file. It is checked first; if anything is wrong your current data stays untouched.
+          Choose a Kosh backup file. It is checked first; if anything is wrong your current data stays untouched.
         </KText>
         <Button variant="secondary" disabled={busy} onPress={() => guarded(restore)}>
           Restore from backup
@@ -137,7 +137,7 @@ export default function DataScreen() {
 
       <SectionHeading>Danger zone</SectionHeading>
       <Card style={{ gap: Space.s3 }}>
-        <KText variant="caption">Permanently remove everything eKosh has stored on this device.</KText>
+        <KText variant="caption">Permanently remove everything Kosh has stored on this device.</KText>
         <Button variant="danger" disabled={busy} onPress={() => guarded(deleteAll)}>
           Delete all data
         </Button>
