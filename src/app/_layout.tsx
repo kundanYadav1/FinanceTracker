@@ -9,9 +9,10 @@ import { AppState, StyleSheet, useColorScheme, View } from 'react-native';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { ErrorScreen } from '@/components/kosh/error-screen';
-import { KText } from '@/components/kosh/kosh';
+import { BottomSheet, Button, KText } from '@/components/kosh/kosh';
 import { LockScreen } from '@/components/lock/LockScreen';
 import { Colors } from '@/constants/theme';
+import { useUpdateCheck } from '@/hooks/use-update-check';
 import { registerNotificationTask } from '@/services/notifications/background';
 import {
   configureNotificationHandler,
@@ -66,6 +67,16 @@ export default function TabLayout() {
     appliedHide.current = true;
     if (useLockStore.getState().settings.hideAmountsOnLaunch) useAppStore.setState({ hideAmounts: true });
   }, [isLoaded, lockReady]);
+
+  // Check for an over-the-air update once the app is usable; never blocks startup and fails silently offline.
+  const update = useUpdateCheck();
+  const [updateDismissed, setUpdateDismissed] = useState(false);
+  const checkedUpdate = useRef(false);
+  useEffect(() => {
+    if (!isLoaded || !lockReady || checkedUpdate.current) return;
+    checkedUpdate.current = true;
+    void update.check();
+  }, [isLoaded, lockReady, update]);
 
   // Re-lock after the configured time in the background, and cover the screen in the app switcher.
   useEffect(() => {
@@ -141,6 +152,18 @@ export default function TabLayout() {
     <ThemeProvider value={theme}>
       <AnimatedSplashOverlay />
       {locked ? <LockScreen /> : <AppTabs />}
+      <BottomSheet
+        visible={update.status === 'ready' && !updateDismissed && !locked}
+        title="Update ready"
+        onClose={() => setUpdateDismissed(true)}>
+        <KText variant="body">A new version has been downloaded. Restart to start using it. Your data stays on this device.</KText>
+        <Button block onPress={() => void update.apply()}>
+          Restart now
+        </Button>
+        <Button block variant="ghost" onPress={() => setUpdateDismissed(true)}>
+          Later
+        </Button>
+      </BottomSheet>
       {covered && privacyCover ? (
         <View
           pointerEvents="none"
