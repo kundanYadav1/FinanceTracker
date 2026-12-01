@@ -8,6 +8,7 @@ import { AppState, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { ErrorScreen } from '@/components/kosh/error-screen';
 import { KText } from '@/components/kosh/kosh';
 import { LockScreen } from '@/components/lock/LockScreen';
 import { Colors } from '@/constants/theme';
@@ -17,6 +18,7 @@ import {
   refreshNotifications,
   requestPermission,
 } from '@/services/notifications/scheduler';
+import { initAnalytics } from '@/services/analytics/analytics';
 import { purgeStaleExports } from '@/services/data/exportService';
 import { useAppStore } from '@/store/appStore';
 import { useLockStore } from '@/store/lockStore';
@@ -24,6 +26,11 @@ import * as Notifications from 'expo-notifications';
 
 SplashScreen.preventAutoHideAsync();
 configureNotificationHandler();
+
+/** expo-router renders this when any screen throws during render. */
+export function ErrorBoundary({ retry }: { error: Error; retry: () => Promise<void> }) {
+  return <ErrorScreen onRetry={() => void retry()} />;
+}
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -36,11 +43,21 @@ export default function TabLayout() {
   const privacyCover = useLockStore((s) => s.settings.privacyCover);
   const [covered, setCovered] = useState(false);
 
+  const [startupFailed, setStartupFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
-    load().catch((e) => console.error('Failed to load local data', e));
-    useLockStore.getState().init().catch((e) => console.error('Failed to load security settings', e));
+    load().catch((e) => {
+      console.error('Failed to load local data', e);
+      setStartupFailed(true);
+    });
+    useLockStore.getState().init().catch((e) => {
+      console.error('Failed to load security settings', e);
+      setStartupFailed(true);
+    });
     purgeStaleExports();
-  }, [load]);
+    void initAnalytics();
+  }, [load, attempt]);
 
   // Start the session with amounts masked when the user asked for it (once, after both stores are ready).
   const appliedHide = useRef(false);
@@ -98,6 +115,19 @@ export default function TabLayout() {
     useLockStore.getState().setPendingTarget(null);
     router.push(pendingTarget as '/');
   }, [locked, pendingTarget, router]);
+
+  if (startupFailed && (fontsLoaded || fontError)) {
+    return (
+      <ErrorScreen
+        title="Couldn't open your data"
+        message="Kosh couldn't read its local database. Your data has not been deleted. Try again, or restart the app."
+        onRetry={() => {
+          setStartupFailed(false);
+          setAttempt((n) => n + 1);
+        }}
+      />
+    );
+  }
 
   if (!(fontsLoaded || fontError) || !isLoaded || !lockReady) return null;
 

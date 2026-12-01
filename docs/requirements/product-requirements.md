@@ -425,6 +425,10 @@ The application must never divide by zero.
 
 **FR-007.3** When savings are negative and income is greater than zero, savings rate shall be shown as a negative percentage.
 
+**FR-007.4** Total saved shall be the sum of net savings (income minus expenses, FR-007.0) of all completed months, so a surplus month adds to it and an overspent month subtracts from it. The current month is shown as in progress and is counted once it ends.
+
+**FR-007.5** A savings history shall list one row per month with transactions (for example "Nov savings 10000" or "Nov savings -5000"). It is computed from transactions, not stored, and does not change goal saved amounts (FR-009.1).
+
 **FR-007.4** Percentages shown to the user are rounded to one decimal place, with halves rounded away from zero. Rounding applies only to display; stored and intermediate values shall not be rounded.
 
 ### Acceptance Criteria

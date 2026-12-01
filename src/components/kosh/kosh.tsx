@@ -1,7 +1,9 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Icon } from './icons';
 import {
+  ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -258,7 +260,7 @@ export function ProgressBar({
         accessibilityLabel={label}
         accessibilityValue={{ min: 0, max: 100, now: Math.min(100, pct) }}
         style={[styles.track, { backgroundColor: theme.track }]}>
-        <View style={{ width: `${Math.min(100, v)}%`, height: '100%', backgroundColor: fill, borderRadius: Radius.full }} />
+        <ProgressFill percent={Math.min(100, v)} color={fill} />
       </View>
       <KText variant="caption" style={{ fontFamily: FontFamily.sans700, color: statusColor }}>
         {word}
@@ -266,6 +268,17 @@ export function ProgressBar({
       </KText>
     </View>
   );
+}
+
+/** Bar fill that eases to its value; jumps straight there when the system asks for reduced motion. */
+function ProgressFill({ percent, color }: { percent: number; color: string }) {
+  const reduce = useReducedMotion();
+  const width = useSharedValue(reduce ? percent : 0);
+  useEffect(() => {
+    width.value = reduce ? percent : withTiming(percent, { duration: 400 });
+  }, [percent, reduce, width]);
+  const style = useAnimatedStyle(() => ({ width: `${width.value}%` }));
+  return <Animated.View style={[{ height: '100%', backgroundColor: color, borderRadius: Radius.full }, style]} />;
 }
 
 /* ---------- StatTile ---------- */
@@ -476,6 +489,20 @@ export function EmptyState({ message, action, onAction }: { message: string; act
           {action}
         </Button>
       ) : null}
+    </View>
+  );
+}
+
+export function LoadingState({ message = 'Loading…' }: { message?: string }) {
+  const theme = useTheme();
+  return (
+    <View
+      accessibilityRole="progressbar"
+      accessibilityLabel={message}
+      accessibilityLiveRegion="polite"
+      style={{ gap: Space.s3, paddingVertical: Space.s6, alignItems: 'center' }}>
+      <ActivityIndicator color={theme.brand} />
+      <KText variant="caption">{message}</KText>
     </View>
   );
 }

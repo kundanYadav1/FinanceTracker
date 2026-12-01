@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "FinanceTracker",
+    "name": "Kosh",
     "slug": "FinanceTracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,8 +13,9 @@
         "foregroundImage": "./assets/images/kosh/kosh-adaptive-foreground-1024.png",
         "monochromeImage": "./assets/images/kosh/kosh-monochrome-1024.png"
       },
+      "allowBackup": false,
       "predictiveBackGestureEnabled": false,
-      "package": "com.kundan2001.FinanceTracker"
+      "package": "com.kundan2001.kosh"
     },
     "web": {
       "output": "static",
@@ -50,7 +51,8 @@
         {
           "faceIDPermission": "Allow Kosh to use Face ID to unlock the app."
         }
-      ]
+      ],
+      "expo-localization"
     ],
     "experiments": {
       "typedRoutes": true,
@@ -61,6 +63,12 @@
       "eas": {
         "projectId": "b7e0d3c4-44e0-4512-b35a-516857ff970f"
       }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/b7e0d3c4-44e0-4512-b35a-516857ff970f"
     }
   }
 }

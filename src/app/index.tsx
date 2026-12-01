@@ -31,6 +31,7 @@ import {
   toDateKey,
 } from '@/domain/overview';
 import { DASHBOARD_MAX } from '@/domain/recommendations';
+import { buildMonthlySavings, totalSaved } from '@/domain/savings';
 import { useRecommendations } from '@/hooks/use-recommendations';
 import { useTheme } from '@/hooks/use-theme';
 import { useTransactionEditor } from '@/hooks/use-transaction-editor';
@@ -54,6 +55,7 @@ export default function DashboardScreen() {
   const income = sumMonth(transactions, 'income', month);
   const expenses = sumMonth(transactions, 'expense', month);
   const saved = income - expenses;
+  const totalSavedAmount = totalSaved(buildMonthlySavings(transactions, now));
   const budgetLines = buildBudgetLines(budgetVersions, transactions, month);
   const limit = monthlyBudgetSummary(budgetLines);
   const budgetAlerts = budgetWarnings(
@@ -164,6 +166,21 @@ export default function DashboardScreen() {
               />
             </View>
           </View>
+        </View>
+
+        <View style={{ gap: Space.s3 }}>
+          <View style={styles.headRow}>
+            <SectionHeading>Total saved</SectionHeading>
+            <Button variant="ghost" onPress={() => router.push('/savings-history' as '/')}>
+              History
+            </Button>
+          </View>
+          <StatTile
+            label="Saved in finished months"
+            money={totalSavedAmount}
+            caption="Past months only"
+            masked={hideAmounts}
+          />
         </View>
 
         {featuredGoal ? (
