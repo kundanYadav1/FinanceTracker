@@ -24,7 +24,7 @@ async function shareTemporaryFile(name: string, content: string, mimeType: strin
     if (file.exists) file.delete();
     file.create();
     file.write(content);
-    await Sharing.shareAsync(file.uri, { mimeType, UTI: uti, dialogTitle: 'Export from Kosh' });
+    await Sharing.shareAsync(file.uri, { mimeType, UTI: uti, dialogTitle: 'Export from eKosh' });
     return true;
   } finally {
     try {

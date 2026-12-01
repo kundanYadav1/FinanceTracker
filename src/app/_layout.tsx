@@ -120,7 +120,7 @@ export default function TabLayout() {
     return (
       <ErrorScreen
         title="Couldn't open your data"
-        message="Kosh couldn't read its local database. Your data has not been deleted. Try again, or restart the app."
+        message="eKosh couldn't read its local database. Your data has not been deleted. Try again, or restart the app."
         onRetry={() => {
           setStartupFailed(false);
           setAttempt((n) => n + 1);
@@ -147,7 +147,7 @@ export default function TabLayout() {
           accessible={false}
           importantForAccessibility="no-hide-descendants"
           style={[StyleSheet.absoluteFill, styles.cover, { backgroundColor: palette.surface100 }]}>
-          <KText variant="displayLg">Kosh</KText>
+          <KText variant="displayLg">eKosh</KText>
         </View>
       ) : null}
     </ThemeProvider>
