@@ -55,7 +55,7 @@ export default function SecurityScreen() {
         <View style={styles.row}>
           <View style={{ flex: 1, gap: 2 }}>
             <KText variant="bodyStrong">App lock</KText>
-            <KText variant="caption">Ask for a PIN when Kosh opens.</KText>
+            <KText variant="caption">Ask for a PIN when eKosh opens.</KText>
           </View>
           <Switch
             accessibilityLabel="App lock"

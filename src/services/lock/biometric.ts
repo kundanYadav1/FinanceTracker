@@ -13,7 +13,7 @@ export async function isBiometricAvailable(): Promise<boolean> {
 }
 
 /** Prompts for biometrics only; the app PIN is the fallback, never the device credential. */
-export async function authenticateBiometric(reason = 'Unlock Kosh'): Promise<boolean> {
+export async function authenticateBiometric(reason = 'Unlock eKosh'): Promise<boolean> {
   try {
     const result = await LocalAuthentication.authenticateAsync({
       promptMessage: reason,

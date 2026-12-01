@@ -1,6 +1,6 @@
-# Kosh
+# eKosh
 
-Kosh is a local-first personal finance tracker for Android (React Native / Expo). It records expenses and income, tracks monthly and category budgets and savings goals, and gives rule-based, explainable spending suggestions. There is no account and no server for your records: your data stays in a SQLite database on your device.
+eKosh is a local-first personal finance tracker for Android (React Native / Expo). It records expenses and income, tracks monthly and category budgets and savings goals, and gives rule-based, explainable spending suggestions. There is no account and no server for your records: your data stays in a SQLite database on your device.
 
 ## Privacy stance
 
@@ -8,7 +8,7 @@ Kosh is a local-first personal finance tracker for Android (React Native / Expo)
 - The database is **not encrypted**. An optional app PIN and biometric lock guard access to the app screens.
 - Android cloud backup is disabled (`allowBackup: false`). Moving to a new phone via device-to-device transfer is not blocked by this setting.
 - Export (JSON backup, CSV) writes an **unencrypted** file you choose where to share.
-- Settings → Data → Delete all data removes everything Kosh stored.
+- Settings → Data → Delete all data removes everything eKosh stored.
 
 ## Distribution and updates
 

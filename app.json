@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Kosh",
+    "name": "eKosh",
     "slug": "FinanceTracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -49,7 +49,7 @@
       [
         "expo-local-authentication",
         {
-          "faceIDPermission": "Allow Kosh to use Face ID to unlock the app."
+          "faceIDPermission": "Allow eKosh to use Face ID to unlock the app."
         }
       ],
       "expo-localization"

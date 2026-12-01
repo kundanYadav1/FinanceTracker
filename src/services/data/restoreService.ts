@@ -29,7 +29,7 @@ export async function pickAndValidateBackup(): Promise<PickResult> {
   const file = new File(asset.uri);
   try {
     if ((asset.size ?? file.size ?? 0) > MAX_BACKUP_BYTES) {
-      return { status: 'invalid', error: 'This file is too large to be a Kosh backup.' };
+      return { status: 'invalid', error: 'This file is too large to be a eKosh backup.' };
     }
     const result = parseBackup(await file.text(), SCHEMA_VERSION);
     return result.ok
