@@ -85,8 +85,8 @@ describe('parseBackup validation', () => {
 
   it('rejects non-JSON, wrong format and unknown shapes', async () => {
     expect(errorOf(parseBackup('not json', SCHEMA_VERSION))).toMatch(/not valid JSON/);
-    expect(errorOf(parse({ hello: 1 }))).toMatch(/not a Kosh backup/);
-    expect(errorOf(parse([]))).toMatch(/not a Kosh backup/);
+    expect(errorOf(parse({ hello: 1 }))).toMatch(/not a eKosh backup/);
+    expect(errorOf(parse([]))).toMatch(/not a eKosh backup/);
     expect(errorOf(parse({ ...(await valid()), transactions: 'x' }))).toMatch(/damaged/);
   });
 

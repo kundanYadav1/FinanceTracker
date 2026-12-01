@@ -83,7 +83,7 @@ export function LockScreen() {
     <SafeAreaView style={[styles.root, { backgroundColor: theme.surface100 }]}>
       <View style={styles.top}>
         <KText variant="displayLg" accessibilityRole="header">
-          Kosh is locked
+          eKosh is locked
         </KText>
         <KText variant="caption">Enter your PIN to continue.</KText>
         <PinDots length={pin.length} />

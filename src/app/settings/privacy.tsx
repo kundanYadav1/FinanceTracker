@@ -77,12 +77,12 @@ export default function PrivacyScreen() {
 
       <SectionHeading>How your data is handled</SectionHeading>
       <Card style={{ gap: Space.s3 }}>
-        <KText variant="body">• Everything stays on this device. Kosh has no account and no server. Your records are never uploaded.</KText>
+        <KText variant="body">• Everything stays on this device. eKosh has no account and no server. Your records are never uploaded.</KText>
         <KText variant="body">
-          • Data is stored in the app’s private storage. It is not encrypted by Kosh itself; your phone’s own
+          • Data is stored in the app’s private storage. It is not encrypted by eKosh itself; your phone’s own
           encryption protects it while the phone is locked.
         </KText>
-        <KText variant="body">• Kosh does not back itself up. Uninstalling the app deletes your data.</KText>
+        <KText variant="body">• eKosh does not back itself up. Uninstalling the app deletes your data.</KText>
         <KText variant="body">
           • To protect against loss, export a backup from Data &amp; backup. Backup and CSV files are not encrypted, so
           share them only somewhere you trust.
