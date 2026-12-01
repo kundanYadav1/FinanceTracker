@@ -92,6 +92,9 @@ export default function PrivacyScreen() {
             • The only thing that leaves the device is an anonymous “app opened” count, which you can turn off above.
           </KText>
         ) : null}
+        <KText variant="body">
+          • The app may check for app updates when it opens. No data from your records is sent.
+        </KText>
         <KText variant="body">• Notifications never show amounts or names.</KText>
       </Card>
 

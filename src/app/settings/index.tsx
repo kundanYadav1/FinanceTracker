@@ -1,8 +1,10 @@
+import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
 import { Button, Card, KText, Screen } from '@/components/kosh/kosh';
 import { Space } from '@/constants/theme';
+import { useUpdateCheck } from '@/hooks/use-update-check';
 import { useLockStore } from '@/store/lockStore';
 
 const ITEMS: { path: string; title: string; hint: string }[] = [
@@ -15,6 +17,17 @@ const ITEMS: { path: string; title: string; hint: string }[] = [
 export default function SettingsHome() {
   const router = useRouter();
   const lockEnabled = useLockStore((s) => s.settings.lockEnabled);
+  const update = useUpdateCheck();
+  const updateHint =
+    update.status === 'checking'
+      ? 'Checking…'
+      : update.status === 'ready'
+        ? 'Update ready. Tap to restart.'
+        : update.status === 'none'
+          ? 'You have the latest version'
+          : update.status === 'error'
+            ? 'Could not check. Try again when online.'
+            : `Version ${Application.nativeApplicationVersion ?? ''}`.trim();
 
   return (
     <Screen>
@@ -36,6 +49,15 @@ export default function SettingsHome() {
             </Card>
           </Pressable>
         ))}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Check for updates. ${updateHint}`}
+          onPress={() => (update.status === 'ready' ? void update.apply() : void update.check())}>
+          <Card style={{ gap: 2 }}>
+            <KText variant="bodyStrong">Check for updates</KText>
+            <KText variant="caption">{updateHint}</KText>
+          </Card>
+        </Pressable>
       </View>
       <Button variant="ghost" onPress={() => router.back()}>
         Done
