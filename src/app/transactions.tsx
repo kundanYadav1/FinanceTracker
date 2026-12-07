@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { Alert, FlatList, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { HistoryFilterSheet } from '@/components/history-filter-sheet';
 import { Icon } from '@/components/kosh/icons';
 import {
+  Amount,
   Button,
+  Card,
   Chip,
   EmptyState,
   IconButton,
@@ -12,36 +15,61 @@ import {
   TransactionRow,
 } from '@/components/kosh/kosh';
 import { FontFamily, MaxContentWidth, Radius, Space, TapMin } from '@/constants/theme';
-import { groupByDate, money } from '@/domain/overview';
+import {
+  applyHistoryFilter,
+  EMPTY_FILTER,
+  isFilterActive,
+  rangeLabel,
+  summarize,
+  type HistoryFilter,
+} from '@/domain/history/filter';
+import { groupByDate, money, toDateKey } from '@/domain/overview';
 import { useTheme } from '@/hooks/use-theme';
 import { useTransactionEditor } from '@/hooks/use-transaction-editor';
 import type { Transaction } from '@/db/transactions';
 import { useAppStore } from '@/store/appStore';
 import { formatRupees } from '@/utils/money';
 
-type TypeFilter = 'all' | 'expense' | 'income';
+type TypeFilter = HistoryFilter['type'];
 type Group = ReturnType<typeof groupByDate>[number];
 type ListItem = { kind: 'head'; key: string; group: Group } | { kind: 'row'; key: string; t: Transaction };
 
 export default function TransactionsScreen() {
   const theme = useTheme();
-  const { transactions, categories, paymentMethods, removeTransaction, hideAmounts, calendar } = useAppStore();
+  const { transactions, categories, paymentMethods, removeTransaction, hideAmounts, calendar, setCalendar } = useAppStore();
   const { openNew, openEdit, sheet } = useTransactionEditor();
 
-  const [filter, setFilter] = useState<TypeFilter>('all');
+  const [filter, setFilter] = useState<HistoryFilter>(EMPTY_FILTER);
   const [searching, setSearching] = useState(false);
-  const [search, setSearch] = useState('');
+  const [filterOpen, setFilterOpen] = useState(false);
 
   const catName = (id: string) => categories.find((c) => c.id === id)?.name ?? id;
   const pmName = (id?: string) => paymentMethods.find((p) => p.id === id)?.name;
 
-  const needle = search.trim().toLowerCase();
-  const filtered = transactions.filter((t) => {
-    if (filter !== 'all' && t.type !== filter) return false;
-    if (needle && !`${catName(t.categoryId)} ${t.note ?? ''} ${t.place ?? ''}`.toLowerCase().includes(needle)) return false;
-    return true;
-  });
-  const groups = groupByDate(filtered, new Date(), calendar);
+  const now = new Date();
+  const today = toDateKey(now);
+  const filtered = applyHistoryFilter(transactions, filter, catName);
+  const groups = groupByDate(filtered, now, calendar);
+  const active = isFilterActive(filter);
+  const summary = active ? summarize(filtered) : null;
+  const periodLabel = rangeLabel(filter, today, calendar);
+  const extraFilters = (filter.range ? 1 : 0) + (filter.categoryIds.length ? 1 : 0);
+
+  // Switching Expenses/Income drops selected categories of the other type.
+  const setType = (type: TypeFilter) =>
+    setFilter((f) => ({
+      ...f,
+      type,
+      categoryIds:
+        type === 'all'
+          ? f.categoryIds
+          : f.categoryIds.filter((id) => categories.find((c) => c.id === id)?.type === type),
+    }));
+  const setSearch = (search: string) => setFilter((f) => ({ ...f, search }));
+  const categoryChipLabel =
+    filter.categoryIds.length <= 2
+      ? filter.categoryIds.map(catName).join(', ')
+      : `${catName(filter.categoryIds[0])} +${filter.categoryIds.length - 1}`;
 
   const confirmDelete = (t: Transaction) =>
     Alert.alert('Delete transaction?', `${t.note || catName(t.categoryId)} will be removed.`, [
@@ -58,21 +86,31 @@ export default function TransactionsScreen() {
         <KText variant="title" accessibilityRole="header">
           Transactions
         </KText>
-        <IconButton
-          label={searching ? 'Close search' : 'Search transactions'}
-          onPress={() => {
-            setSearching(!searching);
-            if (searching) setSearch('');
-          }}>
-          <Icon name={searching ? 'close' : 'search'} color={theme.ink} />
-        </IconButton>
+        <View style={styles.actions}>
+          <IconButton
+            label={searching ? 'Close search' : 'Search transactions'}
+            onPress={() => {
+              setSearching(!searching);
+              if (searching) setSearch('');
+            }}>
+            <Icon name={searching ? 'close' : 'search'} color={theme.ink} />
+          </IconButton>
+          <View>
+            <IconButton
+              label={extraFilters ? `Filter transactions, ${extraFilters} active` : 'Filter transactions'}
+              onPress={() => setFilterOpen(true)}>
+              <Icon name="filter" color={theme.ink} />
+            </IconButton>
+            {extraFilters ? <View style={[styles.badge, { backgroundColor: theme.accent }]} /> : null}
+          </View>
+        </View>
       </View>
 
       {searching ? (
         <TextInput
           accessibilityLabel="Search transactions"
           autoFocus
-          value={search}
+          value={filter.search}
           onChangeText={setSearch}
           placeholder="Search category, item or place"
           placeholderTextColor={theme.inkMuted}
@@ -81,10 +119,59 @@ export default function TransactionsScreen() {
       ) : null}
 
       <View style={styles.chips}>
-        <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
-        <Chip label="Expenses" selected={filter === 'expense'} onPress={() => setFilter('expense')} />
-        <Chip label="Income" selected={filter === 'income'} onPress={() => setFilter('income')} />
+        <Chip label="All" selected={filter.type === 'all'} onPress={() => setType('all')} />
+        <Chip label="Expenses" selected={filter.type === 'expense'} onPress={() => setType('expense')} />
+        <Chip label="Income" selected={filter.type === 'income'} onPress={() => setType('income')} />
       </View>
+
+      {extraFilters ? (
+        <View style={styles.chips}>
+          {periodLabel ? (
+            <Chip
+              label={`${periodLabel}  ✕`}
+              selected
+              onPress={() => setFilter((f) => ({ ...f, preset: 'all', range: null }))}
+            />
+          ) : null}
+          {filter.categoryIds.length ? (
+            <Chip label={`${categoryChipLabel}  ✕`} selected onPress={() => setFilter((f) => ({ ...f, categoryIds: [] }))} />
+          ) : null}
+        </View>
+      ) : null}
+
+      {summary ? (
+        <Card style={{ gap: Space.s3 }}>
+          <KText variant="overline" accessibilityLiveRegion="polite">
+            {[`${summary.count} ${summary.count === 1 ? 'transaction' : 'transactions'}`, periodLabel ?? 'All time'].join(' · ')}
+          </KText>
+          {summary.totals.length === 0 ? (
+            <KText variant="caption">Nothing matches these filters.</KText>
+          ) : (
+            summary.totals.map((t) => (
+              <View key={t.currency} style={styles.totals}>
+                {filter.type !== 'income' ? (
+                  <View style={styles.total}>
+                    <KText variant="caption">Expenses</KText>
+                    <Amount money={{ currency: t.currency, cents: t.expenseCents }} tone="out" size="lg" masked={hideAmounts} />
+                  </View>
+                ) : null}
+                {filter.type !== 'expense' ? (
+                  <View style={styles.total}>
+                    <KText variant="caption">Income</KText>
+                    <Amount money={{ currency: t.currency, cents: t.incomeCents }} tone="in" size="lg" masked={hideAmounts} />
+                  </View>
+                ) : null}
+                {filter.type === 'all' ? (
+                  <View style={styles.total}>
+                    <KText variant="caption">Net</KText>
+                    <Amount money={{ currency: t.currency, cents: t.netCents }} size="lg" masked={hideAmounts} />
+                  </View>
+                ) : null}
+              </View>
+            ))
+          )}
+        </Card>
+      ) : null}
     </View>
   );
 
@@ -157,11 +244,25 @@ export default function TransactionsScreen() {
         />
       </SafeAreaView>
       {sheet}
+      <HistoryFilterSheet
+        visible={filterOpen}
+        filter={filter}
+        onChange={setFilter}
+        onClose={() => setFilterOpen(false)}
+        categories={categories}
+        calendar={calendar}
+        onCalendarChange={(c) => void setCalendar(c)}
+        today={today}
+      />
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Space.s2 },
+  badge: { position: 'absolute', top: 6, right: 6, width: 10, height: 10, borderRadius: Radius.full },
+  totals: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s4 },
+  total: { gap: 2, minWidth: 96 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Space.s2 },
   groupHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
