@@ -1,11 +1,17 @@
 import * as Crypto from 'expo-crypto';
 import * as SecureStore from 'expo-secure-store';
 
-import { FREE_ATTEMPTS, hashPin, isValidPin, lockoutSeconds, safeEqual, type Digest } from '@/domain/lock/policy';
+import { FREE_ATTEMPTS, hashPin, isValidPin, isValidSecret, lockoutSeconds, safeEqual, type Digest } from '@/domain/lock/policy';
+import { isLockMethod, type LockMethod } from '@/domain/security/types';
 
+/**
+ * The app-lock secret: a PIN or a pattern (ADR-0014, ADR-0017). Only a salted, iterated hash is kept, in secure
+ * storage. The key name predates patterns and is kept so existing PINs keep working.
+ */
 const KEY = 'kosh.pin.v1';
 
-type StoredPin = { salt: string; hash: string; failedAttempts: number; lockedUntil: number };
+/** `method` is absent in secrets saved before patterns existed; those are PINs. */
+type StoredPin = { salt: string; hash: string; failedAttempts: number; lockedUntil: number; method?: LockMethod };
 
 export type VerifyResult =
   | { ok: true }
@@ -45,10 +51,24 @@ export async function getLockedUntil(now = Date.now()): Promise<number> {
   return stored && stored.lockedUntil > now ? stored.lockedUntil : 0;
 }
 
+/** Which kind of secret is stored, or null when there is none. */
+export async function getSecretMethod(): Promise<LockMethod | null> {
+  const stored = await read();
+  if (!stored) return null;
+  return isLockMethod(stored.method) ? stored.method : 'pin';
+}
+
+export async function setSecret(method: LockMethod, secret: string): Promise<void> {
+  if (!isValidSecret(method, secret)) {
+    throw new Error(method === 'pattern' ? 'Pattern must join at least 4 dots.' : 'PIN must be 4 to 6 digits.');
+  }
+  const salt = await newSalt();
+  await write({ salt, hash: await hashPin(secret, salt, digest), failedAttempts: 0, lockedUntil: 0, method });
+}
+
 export async function setPin(pin: string): Promise<void> {
   if (!isValidPin(pin)) throw new Error('PIN must be 4 to 6 digits.');
-  const salt = await newSalt();
-  await write({ salt, hash: await hashPin(pin, salt, digest), failedAttempts: 0, lockedUntil: 0 });
+  await setSecret('pin', pin);
 }
 
 export async function verifyPin(pin: string, now = Date.now()): Promise<VerifyResult> {
@@ -78,8 +98,14 @@ export async function verifyPin(pin: string, now = Date.now()): Promise<VerifyRe
 
 /** Changing requires the current PIN. */
 export async function changePin(currentPin: string, nextPin: string): Promise<VerifyResult> {
-  const result = await verifyPin(currentPin);
-  if (result.ok) await setPin(nextPin);
+  return changeSecret(currentPin, 'pin', nextPin);
+}
+
+/** Replaces the secret (possibly switching between PIN and pattern); requires the current one. */
+export async function changeSecret(current: string, method: LockMethod, next: string): Promise<VerifyResult> {
+  if (!isValidSecret(method, next)) throw new Error('The new lock is not valid.');
+  const result = await verifyPin(current);
+  if (result.ok) await setSecret(method, next);
   return result;
 }
 

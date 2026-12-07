@@ -4,17 +4,20 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, KText } from '@/components/kosh/kosh';
 import { Space } from '@/constants/theme';
-import { PIN_MIN_LENGTH, remainingLockoutSec } from '@/domain/lock/policy';
+import { PATTERN_MIN_NODES, PIN_MIN_LENGTH, remainingLockoutSec } from '@/domain/lock/policy';
 import { useTheme } from '@/hooks/use-theme';
 import { eraseEverything } from '@/services/data/eraseService';
 import { isBiometricAvailable } from '@/services/lock/biometric';
 import { useLockStore } from '@/store/lockStore';
 
+import { PatternPad } from './PatternPad';
 import { PinDots, PinPad } from './PinPad';
 
 export function LockScreen() {
   const theme = useTheme();
   const biometricEnabled = useLockStore((s) => s.settings.biometricEnabled);
+  const isPattern = useLockStore((s) => s.settings.lockMethod === 'pattern');
+  const noun = isPattern ? 'pattern' : 'PIN';
   const lockedUntil = useLockStore((s) => s.lockedUntil);
   const unlockWithPin = useLockStore((s) => s.unlockWithPin);
   const unlockWithBiometric = useLockStore((s) => s.unlockWithBiometric);
@@ -47,11 +50,15 @@ export function LockScreen() {
     });
   }, [biometricEnabled, tryBiometric]);
 
-  const submit = async () => {
-    if (pin.length < PIN_MIN_LENGTH || busy) return;
+  const submit = async (value = pin) => {
+    if (busy || waitSec > 0) return;
+    if (value.length < (isPattern ? PATTERN_MIN_NODES : PIN_MIN_LENGTH)) {
+      if (isPattern) setMessage(`Join at least ${PATTERN_MIN_NODES} dots.`);
+      return;
+    }
     setBusy(true);
     try {
-      const result = await unlockWithPin(pin);
+      const result = await unlockWithPin(value);
       if (!result.ok) {
         setPin('');
         setNow(Date.now());
@@ -59,10 +66,10 @@ export function LockScreen() {
         else if (result.reason === 'wrong') {
           setMessage(
             result.remainingAttempts > 0
-              ? `Wrong PIN. ${result.remainingAttempts} ${result.remainingAttempts === 1 ? 'try' : 'tries'} left before a short lock.`
-              : 'Wrong PIN. Please wait before trying again.',
+              ? `Wrong ${noun}. ${result.remainingAttempts} ${result.remainingAttempts === 1 ? 'try' : 'tries'} left before a short lock.`
+              : `Wrong ${noun}. Please wait before trying again.`,
           );
-        } else setMessage('No PIN is set.');
+        } else setMessage(`No ${noun} is set.`);
       }
     } finally {
       setBusy(false);
@@ -72,7 +79,7 @@ export function LockScreen() {
   const confirmErase = () =>
     Alert.alert(
       'Erase all data?',
-      'This permanently deletes every transaction, budget and goal on this device and removes the PIN. It cannot be undone. Restore from a backup afterwards if you have one.',
+      'This permanently deletes every transaction, budget and goal on this device and removes the app lock. It cannot be undone. Restore from a backup afterwards if you have one.',
       [
         { text: 'Cancel', style: 'cancel' },
         { text: 'Erase everything', style: 'destructive', onPress: () => void eraseEverything() },
@@ -85,8 +92,8 @@ export function LockScreen() {
         <KText variant="displayLg" accessibilityRole="header">
           eKosh is locked
         </KText>
-        <KText variant="caption">Enter your PIN to continue.</KText>
-        <PinDots length={pin.length} />
+        <KText variant="caption">{isPattern ? 'Draw your pattern to continue.' : 'Enter your PIN to continue.'}</KText>
+        {isPattern ? null : <PinDots length={pin.length} />}
         <View style={styles.msg}>
           <KText variant="caption" color={waitSec > 0 || message ? 'negative' : 'inkMuted'} accessibilityLiveRegion="polite">
             {waitSec > 0 ? `Try again in ${waitSec}s` : (message ?? ' ')}
@@ -94,19 +101,31 @@ export function LockScreen() {
         </View>
       </View>
 
-      <PinPad
-        value={pin}
-        onChange={setPin}
-        disabled={waitSec > 0 || busy}
-        extraKey={biometricEnabled && bioReady ? { label: '☝', onPress: () => void tryBiometric() } : undefined}
-      />
+      {isPattern ? (
+        <PatternPad onComplete={(p) => void submit(p)} disabled={waitSec > 0 || busy} error={!!message} />
+      ) : (
+        <PinPad
+          value={pin}
+          onChange={setPin}
+          disabled={waitSec > 0 || busy}
+          extraKey={biometricEnabled && bioReady ? { label: '☝', onPress: () => void tryBiometric() } : undefined}
+        />
+      )}
 
       <View style={styles.bottom}>
-        <Button block onPress={() => void submit()} disabled={pin.length < PIN_MIN_LENGTH || waitSec > 0 || busy}>
-          Unlock
-        </Button>
+        {isPattern ? (
+          biometricEnabled && bioReady ? (
+            <Button variant="secondary" block onPress={() => void tryBiometric()}>
+              Use fingerprint or face
+            </Button>
+          ) : null
+        ) : (
+          <Button block onPress={() => void submit()} disabled={pin.length < PIN_MIN_LENGTH || waitSec > 0 || busy}>
+            Unlock
+          </Button>
+        )}
         <Button variant="ghost" onPress={confirmErase}>
-          Forgot PIN? Erase data and reset
+          {`Forgot ${noun}? Erase data and reset`}
         </Button>
       </View>
     </SafeAreaView>

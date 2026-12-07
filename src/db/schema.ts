@@ -1,4 +1,4 @@
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 7;
 
 export const MIGRATIONS = [
   {
@@ -165,6 +165,30 @@ export const MIGRATIONS = [
 
       INSERT OR IGNORE INTO app_settings (id) VALUES ('default');
       INSERT OR IGNORE INTO schema_migrations (version) VALUES (5);
+    `,
+  },
+  {
+    version: 6,
+    up: `
+      -- Where an expense happened (shop/place), alongside the existing note ("what was bought").
+      ALTER TABLE transactions ADD COLUMN place TEXT;
+
+      -- Lock type (the secret itself stays in secure storage, ADR-0017) and the date-entry calendar (ADR-0016).
+      ALTER TABLE app_settings ADD COLUMN lock_method TEXT NOT NULL DEFAULT 'pin' CHECK (lock_method IN ('pin', 'pattern'));
+      ALTER TABLE app_settings ADD COLUMN calendar TEXT NOT NULL DEFAULT 'AD' CHECK (calendar IN ('AD', 'BS'));
+
+      INSERT OR IGNORE INTO schema_migrations (version) VALUES (6);
+    `,
+  },
+  {
+    version: 7,
+    up: `
+      -- First-run guide progress (device setting, not backed up). guide_version < app GUIDE_VERSION shows the guide.
+      ALTER TABLE app_settings ADD COLUMN guide_version INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE app_settings ADD COLUMN guide_language TEXT NOT NULL DEFAULT 'en' CHECK (guide_language IN ('en', 'ne'));
+      ALTER TABLE app_settings ADD COLUMN home_tour_done INTEGER NOT NULL DEFAULT 0 CHECK (home_tour_done IN (0, 1));
+
+      INSERT OR IGNORE INTO schema_migrations (version) VALUES (7);
     `,
   },
 ];

@@ -8,8 +8,9 @@ import { useUpdateCheck } from '@/hooks/use-update-check';
 import { useLockStore } from '@/store/lockStore';
 
 const ITEMS: { path: string; title: string; hint: string }[] = [
+  { path: '/settings/profile', title: 'Profile', hint: 'Your name and calendar (BS or AD)' },
   { path: '/settings/notifications', title: 'Notifications', hint: 'Reminders and alerts' },
-  { path: '/settings/security', title: 'Security', hint: 'App PIN and biometric lock' },
+  { path: '/settings/security', title: 'Security', hint: 'PIN, pattern and biometric lock' },
   { path: '/settings/privacy', title: 'Privacy', hint: 'Screen privacy and how your data is stored' },
   { path: '/settings/data', title: 'Data & backup', hint: 'Export, back up, restore or delete your data' },
 ];
@@ -17,6 +18,7 @@ const ITEMS: { path: string; title: string; hint: string }[] = [
 export default function SettingsHome() {
   const router = useRouter();
   const lockEnabled = useLockStore((s) => s.settings.lockEnabled);
+  const lockMethod = useLockStore((s) => s.settings.lockMethod);
   const update = useUpdateCheck();
   const updateHint =
     update.status === 'checking'
@@ -44,7 +46,7 @@ export default function SettingsHome() {
             <Card style={{ gap: 2 }}>
               <KText variant="bodyStrong">{item.title}</KText>
               <KText variant="caption">
-                {item.path.endsWith('security') ? (lockEnabled ? 'App lock is on' : 'App lock is off') : item.hint}
+                {item.path.endsWith('security') ? (lockEnabled ? `App lock is on · ${lockMethod === 'pattern' ? 'Pattern' : 'PIN'}` : 'App lock is off') : item.hint}
               </KText>
             </Card>
           </Pressable>

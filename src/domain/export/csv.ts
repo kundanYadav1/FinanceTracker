@@ -6,10 +6,11 @@ export type CsvTransaction = {
   categoryName: string;
   paymentMethodName: string;
   note: string;
+  place: string;
   recurring: boolean;
 };
 
-export const CSV_HEADER = ['Date', 'Type', 'Amount', 'Currency', 'Category', 'Payment method', 'Note', 'Recurring'];
+export const CSV_HEADER = ['Date', 'Type', 'Amount', 'Currency', 'Category', 'Payment method', 'Note', 'Place', 'Recurring'];
 
 /** 125050 -> "1250.50". Integer arithmetic only; never goes through a float. */
 export function minorToDecimal(minor: number): string {
@@ -46,6 +47,7 @@ export function transactionsToCsv(rows: CsvTransaction[], options: { bom?: boole
         csvField(neutralizeFormula(r.categoryName)),
         csvField(neutralizeFormula(r.paymentMethodName)),
         csvField(neutralizeFormula(r.note)),
+        csvField(neutralizeFormula(r.place)),
         r.recurring ? 'yes' : 'no',
       ].join(','),
     );

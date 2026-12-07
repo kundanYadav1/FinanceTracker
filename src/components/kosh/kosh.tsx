@@ -54,14 +54,41 @@ const VARIANTS: Record<TextVariant, TextStyle> = {
   },
 };
 
-export type KTextProps = TextProps & { variant?: TextVariant; color?: ThemeColor };
+const BOLD_VARIANTS: TextVariant[] = ['displayXl', 'displayLg', 'title', 'heading', 'bodyStrong', 'overline'];
 
-export function KText({ variant = 'body', color, style, ...rest }: KTextProps) {
+/**
+ * Manrope and Fraunces have no Devanagari letters. For Nepali text use the system font (which has them),
+ * keep the variant's weight, and give the taller letters more line height.
+ */
+function devanagariStyle(variant: TextVariant): TextStyle {
+  const base = VARIANTS[variant];
+  return {
+    fontFamily: Platform.select({ ios: 'System', android: 'sans-serif', default: undefined }),
+    fontWeight: BOLD_VARIANTS.includes(variant) ? '700' : '500',
+    lineHeight: Math.round((base.lineHeight ?? 22) * 1.3),
+    letterSpacing: 0,
+    textTransform: 'none',
+  };
+}
+
+export type KTextProps = TextProps & {
+  variant?: TextVariant;
+  color?: ThemeColor;
+  /** `devanagari` for Nepali text: switches to a font that has the letters. */
+  script?: 'latin' | 'devanagari';
+};
+
+export function KText({ variant = 'body', color, script = 'latin', style, ...rest }: KTextProps) {
   const theme = useTheme();
   const defaultColor: ThemeColor = variant === 'caption' || variant === 'overline' ? 'inkMuted' : 'ink';
   return (
     <Text
-      style={[{ color: theme[color ?? defaultColor] }, VARIANTS[variant], style]}
+      style={[
+        { color: theme[color ?? defaultColor] },
+        VARIANTS[variant],
+        script === 'devanagari' ? devanagariStyle(variant) : null,
+        style,
+      ]}
       {...rest}
     />
   );
@@ -105,6 +132,7 @@ export function Button({
   block,
   disabled,
   style,
+  script,
 }: {
   children: string;
   onPress: () => void;
@@ -112,6 +140,8 @@ export function Button({
   block?: boolean;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** See KText `script`. */
+  script?: 'latin' | 'devanagari';
 }) {
   const theme = useTheme();
   const palette: Record<ButtonVariant, { bg: string; fg: ThemeColor; border: string }> = {
@@ -133,7 +163,7 @@ export function Button({
         block ? styles.block : null,
         style,
       ]}>
-      <KText variant="bodyStrong" color={p.fg}>
+      <KText variant="bodyStrong" color={p.fg} script={script}>
         {children}
       </KText>
     </Pressable>
@@ -310,6 +340,7 @@ export function StatTile({
 export function TransactionRow({
   category,
   note,
+  place,
   type,
   money,
   meta,
@@ -318,22 +349,25 @@ export function TransactionRow({
   onDelete,
 }: {
   category: string;
+  /** What was bought; shown as the title when present. */
   note?: string;
+  /** Where it was bought; shown in the caption. */
+  place?: string;
   type: 'income' | 'expense';
   money: Money;
-  /** Date and payment method, joined with a middle dot. */
+  /** Payment method (or other detail), joined with a middle dot. */
   meta?: string;
   masked?: boolean;
   onPress?: () => void;
   onDelete?: () => void;
 }) {
   const theme = useTheme();
-  const caption = [category, meta].filter(Boolean).join(' · ');
+  const caption = [category, place, meta].filter(Boolean).join(' · ');
   return (
     <View style={[styles.row, { backgroundColor: theme.surface200 }]}>
       <Pressable
         accessibilityRole={onPress ? 'button' : undefined}
-        accessibilityLabel={`${note || category}, ${type === 'income' ? 'income' : 'expense'}`}
+        accessibilityLabel={`${note || category}${place ? ` at ${place}` : ''}, ${type === 'income' ? 'income' : 'expense'}`}
         onPress={onPress}
         style={styles.rowMain}>
         <View style={[styles.mono, { backgroundColor: theme.brandTint }]}>

@@ -15,6 +15,8 @@ const MIGRATION_HASHES: Record<number, string> = {
   3: 'd3770312eaaf9e121201316ac00c51c5d79af08d0e8e23e6f3cf3715daf63d86',
   4: '7d5482507db5c3e6933853eb4cb7fdff3b17d14f1b19fc247cef0d11ab2467aa',
   5: '6f9ec97e898528b9b34fbdb174c3d866e2d196dea350c398e5eb82a3cebd6a78',
+  6: 'bafd92fa58843c920fcfa6e7c4cecc949872644f3896fb5e716adca6626c8972',
+  7: 'ed5663de6932378ffcbb340520450ce3a939b486331236e181c5b89dc9841e86',
 };
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -86,6 +88,7 @@ describe('migrations', () => {
       if (from >= 2) before.savings_goals = await dump(db, 'savings_goals');
       if (from >= 3) before.budget_versions = await dump(db, 'budget_versions');
       if (from >= 4) before.notification_settings = await dump(db, 'notification_settings');
+      if (from >= 5) before.app_settings = await dump(db, 'app_settings');
 
       const result = await runMigrations(db);
 
@@ -93,8 +96,9 @@ describe('migrations', () => {
       expect(result.toVersion).toBe(SCHEMA_VERSION);
       expect(result.foreignKeyViolations).toBe(0);
       expect(await getAppliedVersion(db)).toBe(SCHEMA_VERSION);
+      // Later migrations may add columns (e.g. v6 transactions.place), but every existing value must survive.
       for (const [table, rows] of Object.entries(before)) {
-        expect({ table, rows: await dump(db, table) }).toEqual({ table, rows });
+        expect({ table, rows: await dump(db, table) }).toMatchObject({ table, rows });
       }
       const tx = await db.getAllAsync<{ amount_cents: number }>('SELECT amount_cents FROM transactions');
       expect(tx.length).toBeGreaterThan(0);
@@ -119,6 +123,26 @@ describe('migrations', () => {
       "SELECT scope_key, effective_from_month, amount_cents FROM budget_versions WHERE scope_key = 'cat_food'",
     );
     expect(rows).toEqual([{ scope_key: 'cat_food', effective_from_month: '2026-10', amount_cents: 500000 }]);
+  });
+
+  it('v6 adds an empty place column and default lock/calendar settings', async () => {
+    const db = await dbAtVersion(5);
+    await runMigrations(db);
+    const tx = await db.getAllAsync<{ place: string | null }>('SELECT place FROM transactions');
+    expect(tx.every((t) => t.place === null)).toBe(true);
+    const settings = await db.getFirstAsync<{ lock_method: string; calendar: string; lock_enabled: number }>(
+      "SELECT lock_method, calendar, lock_enabled FROM app_settings WHERE id = 'default'",
+    );
+    expect(settings).toEqual({ lock_method: 'pin', calendar: 'AD', lock_enabled: 1 });
+  });
+
+  it('v7 starts every database with the guide not yet seen', async () => {
+    const db = await dbAtVersion(6);
+    await runMigrations(db);
+    const row = await db.getFirstAsync<Record<string, unknown>>(
+      "SELECT guide_version, guide_language, home_tour_done, lock_method, calendar FROM app_settings WHERE id = 'default'",
+    );
+    expect(row).toEqual({ guide_version: 0, guide_language: 'en', home_tour_done: 0, lock_method: 'pattern', calendar: 'BS' });
   });
 
   it('re-running on an up-to-date database is a no-op', async () => {

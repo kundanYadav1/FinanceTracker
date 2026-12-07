@@ -18,3 +18,5 @@ All ADRs below were written in Phase 2 (DESIGN) on 2026-11-06. They are **Propos
 | [0010](ADR-0010-navigation-five-tabs.md) | Five-tab navigation with Budgets as a tab | Proposed | OD-02 |
 | [0011](ADR-0011-os-backup-exclusion.md) | Exclude the database from OS cloud backups | Proposed | OD-15 |
 | [0012](ADR-0012-no-database-encryption-mvp.md) | No application-level database encryption in the MVP | Proposed | — |
+| [0016](ADR-0016-bs-calendar-display-only.md) | Bikram Sambat as an entry/display calendar only | Accepted | — |
+| [0017](ADR-0017-pattern-lock.md) | Pattern lock alongside the PIN | Accepted | — |

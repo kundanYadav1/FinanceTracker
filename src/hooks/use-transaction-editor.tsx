@@ -10,7 +10,7 @@ export function useTransactionEditor(): {
   openEdit: (transaction: Transaction) => void;
   sheet: ReactNode;
 } {
-  const { categories, paymentMethods, addTransaction, updateTransaction } = useAppStore();
+  const { categories, paymentMethods, addTransaction, updateTransaction, calendar, setCalendar } = useAppStore();
   const [visible, setVisible] = useState(false);
   const [editing, setEditing] = useState<Transaction | null>(null);
   const [initialType, setInitialType] = useState<'income' | 'expense'>('expense');
@@ -22,6 +22,8 @@ export function useTransactionEditor(): {
       paymentMethods={paymentMethods}
       transaction={editing}
       initialType={initialType}
+      calendar={calendar}
+      onCalendarChange={(next) => void setCalendar(next)}
       onClose={() => setVisible(false)}
       onSave={async (input) => {
         if (editing) await updateTransaction(editing.id, input);

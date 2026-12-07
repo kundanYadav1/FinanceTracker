@@ -8,6 +8,7 @@ const row = (over: Partial<CsvTransaction> = {}): CsvTransaction => ({
   categoryName: 'Food',
   paymentMethodName: 'UPI',
   note: '',
+  place: '',
   recurring: false,
   ...over,
 });
@@ -37,17 +38,20 @@ describe('csv export', () => {
   });
 
   it('produces a header, CRLF rows, and keeps numeric columns unquoted and unmodified', () => {
-    const csv = transactionsToCsv([row({ amountMinor: 5, note: 'Dinner, with "friends"' }), row({ type: 'income', note: '=HYPERLINK("x")' })]);
+    const csv = transactionsToCsv([
+      row({ amountMinor: 5, note: 'Dinner, with "friends"', place: 'Thamel' }),
+      row({ type: 'income', note: '=HYPERLINK("x")', place: '+cmd' }),
+    ]);
     const lines = csv.split('\r\n');
-    expect(lines[0]).toBe('Date,Type,Amount,Currency,Category,Payment method,Note,Recurring');
-    expect(lines[1]).toBe('2026-10-04,expense,0.05,INR,Food,UPI,"Dinner, with ""friends""",no');
-    expect(lines[2]).toBe('2026-10-04,income,1250.50,INR,Food,UPI,"\'=HYPERLINK(""x"")",no');
+    expect(lines[0]).toBe('Date,Type,Amount,Currency,Category,Payment method,Note,Place,Recurring');
+    expect(lines[1]).toBe('2026-10-04,expense,0.05,INR,Food,UPI,"Dinner, with ""friends""",Thamel,no');
+    expect(lines[2]).toBe('2026-10-04,income,1250.50,INR,Food,UPI,"\'=HYPERLINK(""x"")",\'+cmd,no');
     expect(lines[3]).toBe('');
   });
 
   it('handles unicode and an empty list, with an optional BOM', () => {
     expect(transactionsToCsv([row({ note: 'चाय ☕' })])).toContain(',चाय ☕,');
-    expect(transactionsToCsv([])).toBe('Date,Type,Amount,Currency,Category,Payment method,Note,Recurring\r\n');
+    expect(transactionsToCsv([])).toBe('Date,Type,Amount,Currency,Category,Payment method,Note,Place,Recurring\r\n');
     expect(transactionsToCsv([], { bom: true }).charCodeAt(0)).toBe(0xfeff);
   });
 });

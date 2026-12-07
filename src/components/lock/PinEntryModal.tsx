@@ -4,13 +4,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, KText } from '@/components/kosh/kosh';
 import { Space } from '@/constants/theme';
-import { PIN_MIN_LENGTH } from '@/domain/lock/policy';
+import { PATTERN_MIN_NODES, PIN_MIN_LENGTH } from '@/domain/lock/policy';
+import type { LockMethod } from '@/domain/security/types';
 import { useTheme } from '@/hooks/use-theme';
 
+import { PatternPad } from './PatternPad';
 import { PinDots, PinPad } from './PinPad';
 
 /**
- * Collects a PIN (or a PIN + confirmation when `confirm` is set).
+ * Collects a PIN or a pattern (or the secret + a confirmation when `confirm` is set).
  * `onSubmit` returns an error message to show, or null when accepted (the modal then closes).
  */
 export function PinEntryModal(props: Props) {
@@ -27,6 +29,8 @@ type Props = {
   title: string;
   hint?: string;
   confirm?: boolean;
+  /** Which pad to show. Defaults to PIN. */
+  method?: LockMethod;
   onSubmit: (pin: string) => Promise<string | null>;
   onCancel: () => void;
 };
@@ -35,9 +39,12 @@ function PinEntryBody({
   title,
   hint,
   confirm,
+  method = 'pin',
   onSubmit,
   onCancel,
 }: Props) {
+  const isPattern = method === 'pattern';
+  const noun = isPattern ? 'pattern' : 'PIN';
   const theme = useTheme();
   const [first, setFirst] = useState<string | null>(null);
   const [pin, setPin] = useState('');
@@ -46,23 +53,29 @@ function PinEntryBody({
 
   const stage = confirm && first === null ? 'enter' : confirm ? 'confirm' : 'single';
 
-  const next = async () => {
-    if (pin.length < PIN_MIN_LENGTH || busy) return;
+  const minLength = isPattern ? PATTERN_MIN_NODES : PIN_MIN_LENGTH;
+
+  const next = async (value = pin) => {
+    if (busy) return;
+    if (value.length < minLength) {
+      if (isPattern) setError(`Join at least ${PATTERN_MIN_NODES} dots.`);
+      return;
+    }
     if (stage === 'enter') {
-      setFirst(pin);
+      setFirst(value);
       setPin('');
       setError(null);
       return;
     }
-    if (stage === 'confirm' && pin !== first) {
-      setError('PINs do not match. Start again.');
+    if (stage === 'confirm' && value !== first) {
+      setError(`${isPattern ? 'Patterns' : 'PINs'} do not match. Start again.`);
       setFirst(null);
       setPin('');
       return;
     }
     setBusy(true);
     try {
-      const message = await onSubmit(pin);
+      const message = await onSubmit(value);
       if (message) {
         setError(message);
         setPin('');
@@ -77,23 +90,31 @@ function PinEntryBody({
     <SafeAreaView style={[styles.root, { backgroundColor: theme.surface100 }]}>
         <View style={styles.top}>
           <KText variant="title" accessibilityRole="header">
-            {stage === 'confirm' ? 'Confirm your PIN' : title}
+            {stage === 'confirm' ? `Confirm your ${noun}` : title}
           </KText>
           <KText variant="caption" style={{ textAlign: 'center' }}>
-            {stage === 'confirm' ? 'Enter the same PIN again.' : (hint ?? 'Use 4 to 6 digits.')}
+            {stage === 'confirm'
+              ? `${isPattern ? 'Draw' : 'Enter'} the same ${noun} again.`
+              : (hint ?? (isPattern ? `Join at least ${PATTERN_MIN_NODES} dots.` : 'Use 4 to 6 digits.'))}
           </KText>
-          <PinDots length={pin.length} />
+          {isPattern ? null : <PinDots length={pin.length} />}
           <View style={styles.msg}>
             <KText variant="caption" color="negative" accessibilityLiveRegion="polite">
               {error ?? ' '}
             </KText>
           </View>
         </View>
-        <PinPad value={pin} onChange={setPin} disabled={busy} />
+        {isPattern ? (
+          <PatternPad onComplete={(p) => void next(p)} disabled={busy} error={!!error} />
+        ) : (
+          <PinPad value={pin} onChange={setPin} disabled={busy} />
+        )}
         <View style={styles.bottom}>
-          <Button block onPress={() => void next()} disabled={pin.length < PIN_MIN_LENGTH || busy}>
-            {stage === 'enter' ? 'Next' : 'Continue'}
-          </Button>
+          {isPattern ? null : (
+            <Button block onPress={() => void next()} disabled={pin.length < PIN_MIN_LENGTH || busy}>
+              {stage === 'enter' ? 'Next' : 'Continue'}
+            </Button>
+          )}
           <Button variant="ghost" onPress={onCancel}>
             Cancel
           </Button>

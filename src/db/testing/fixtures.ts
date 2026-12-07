@@ -33,4 +33,13 @@ const V4 = `${V3}
   INSERT INTO notification_log (dedupe_key, type) VALUES ('budget:cat_food:2026-10:80', 'budget');
 `;
 
-export const FIXTURES: Record<number, string> = { 1: V1, 2: V2, 3: V3, 4: V4 };
+const V5 = `${V4}
+  UPDATE app_settings SET lock_enabled = 1, biometric_enabled = 1, lock_timeout_sec = 60 WHERE id = 'default';
+`;
+
+const V6 = `${V5}
+  UPDATE transactions SET place = 'Bhatbhateni' WHERE id = 't1';
+  UPDATE app_settings SET lock_method = 'pattern', calendar = 'BS' WHERE id = 'default';
+`;
+
+export const FIXTURES: Record<number, string> = { 1: V1, 2: V2, 3: V3, 4: V4, 5: V5, 6: V6 };

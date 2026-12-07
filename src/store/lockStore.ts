@@ -2,9 +2,22 @@ import { create } from 'zustand';
 
 import * as SettingsDB from '@/db/appSettings';
 import { shouldRelock } from '@/domain/lock/policy';
-import { DEFAULT_SECURITY_SETTINGS, type SecuritySettings } from '@/domain/security/types';
+import {
+  DEFAULT_SECURITY_SETTINGS,
+  type BiometricResult,
+  type LockMethod,
+  type SecuritySettings,
+} from '@/domain/security/types';
 import { authenticateBiometric, isBiometricAvailable } from '@/services/lock/biometric';
-import { getLockedUntil, hasPin, verifyPin, type VerifyResult } from '@/services/lock/pinService';
+import {
+  changeSecret,
+  getLockedUntil,
+  getSecretMethod,
+  removePin,
+  setSecret,
+  verifyPin,
+  type VerifyResult,
+} from '@/services/lock/pinService';
 
 type LockState = {
   /** Settings have been read; the root layout must not render data screens before this. */
@@ -20,6 +33,18 @@ type LockState = {
 
   init: () => Promise<void>;
   updateSettings: (partial: Partial<SecuritySettings>) => Promise<void>;
+  /** Turns the app lock on with a new PIN or pattern. */
+  enableLock: (method: LockMethod, secret: string) => Promise<void>;
+  /** Turns the app lock off; requires the current PIN or pattern. */
+  disableLock: (current: string) => Promise<VerifyResult>;
+  /** Replaces the PIN/pattern, possibly switching type; requires the current one. */
+  changeLock: (current: string, method: LockMethod, next: string) => Promise<VerifyResult>;
+  /**
+   * Turns biometric unlock on or off. Turning it on needs an app lock (the PIN/pattern is the fallback),
+   * biometrics set up on the device, and a successful biometric check.
+   */
+  setBiometric: (on: boolean) => Promise<BiometricResult>;
+  /** Verifies a PIN or pattern (same rules and lockout for both). */
   unlockWithPin: (pin: string) => Promise<VerifyResult>;
   unlockWithBiometric: () => Promise<boolean>;
   lockNow: () => void;
@@ -40,9 +65,14 @@ export const useLockStore = create<LockState>((set, get) => ({
 
   init: async () => {
     let settings = await SettingsDB.getSecuritySettings();
-    // Lock enabled but the PIN is gone (e.g. secure storage was cleared): never trap the user outside their data.
-    if (settings.lockEnabled && !(await hasPin())) {
+    const storedMethod = await getSecretMethod();
+    // Lock enabled but the secret is gone (e.g. secure storage was cleared): never trap the user outside their data.
+    if (settings.lockEnabled && !storedMethod) {
       settings = { ...settings, lockEnabled: false, biometricEnabled: false };
+      await SettingsDB.saveSecuritySettings(settings);
+    } else if (storedMethod && storedMethod !== settings.lockMethod) {
+      // The secret is the source of truth for its own type; show the matching pad.
+      settings = { ...settings, lockMethod: storedMethod };
       await SettingsDB.saveSecuritySettings(settings);
     }
     set({
@@ -58,6 +88,36 @@ export const useLockStore = create<LockState>((set, get) => ({
     if (!next.lockEnabled) next.biometricEnabled = false;
     await SettingsDB.saveSecuritySettings(next);
     set({ settings: next });
+  },
+
+  enableLock: async (method, secret) => {
+    await setSecret(method, secret);
+    await get().updateSettings({ lockEnabled: true, lockMethod: method });
+  },
+
+  disableLock: async (current) => {
+    const result = await removePin(current);
+    if (result.ok) await get().updateSettings({ lockEnabled: false, biometricEnabled: false });
+    else if ('lockedUntil' in result) set({ lockedUntil: result.lockedUntil });
+    return result;
+  },
+
+  changeLock: async (current, method, next) => {
+    const result = await changeSecret(current, method, next);
+    if (result.ok) await get().updateSettings({ lockMethod: method });
+    return result;
+  },
+
+  setBiometric: async (on) => {
+    if (!on) {
+      await get().updateSettings({ biometricEnabled: false });
+      return 'off';
+    }
+    if (!get().settings.lockEnabled) return 'needs-lock';
+    if (!(await isBiometricAvailable())) return 'unavailable';
+    if (!(await authenticateBiometric('Confirm to turn on biometric unlock'))) return 'cancelled';
+    await get().updateSettings({ biometricEnabled: true });
+    return 'ok';
   },
 
   unlockWithPin: async (pin) => {
