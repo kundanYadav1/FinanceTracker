@@ -11,7 +11,10 @@ export type Transaction = {
   categoryId: string;
   paymentMethodId?: string;
   date: string;
+  /** What was bought or received. */
   note?: string;
+  /** Where it happened (shop, place). */
+  place?: string;
   isRecurring: boolean;
   createdAt: string;
   updatedAt: string;
@@ -23,7 +26,10 @@ export type TransactionInput = {
   categoryId: string;
   paymentMethodId?: string;
   date: string;
+  /** What was bought or received. */
   note?: string;
+  /** Where it happened (shop, place). */
+  place?: string;
   isRecurring?: boolean;
 };
 
@@ -34,6 +40,12 @@ export type TransactionFilters = {
   endDate?: string;
   search?: string;
 };
+
+/** Trimmed text, or null when empty. */
+function textOrNull(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
@@ -48,6 +60,7 @@ function mapRow(row: Record<string, unknown>): Transaction {
     paymentMethodId: row.payment_method_id ? String(row.payment_method_id) : undefined,
     date: String(row.date),
     note: row.note ? String(row.note) : undefined,
+    place: row.place ? String(row.place) : undefined,
     isRecurring: Number(row.is_recurring) === 1,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
@@ -60,8 +73,8 @@ export async function createTransaction(input: TransactionInput): Promise<Transa
   const now = new Date().toISOString();
 
   await db.runAsync(
-    `INSERT INTO transactions (id, type, amount_cents, currency, category_id, payment_method_id, date, note, is_recurring, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO transactions (id, type, amount_cents, currency, category_id, payment_method_id, date, note, place, is_recurring, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id,
       input.type,
@@ -70,7 +83,8 @@ export async function createTransaction(input: TransactionInput): Promise<Transa
       input.categoryId,
       input.paymentMethodId ?? null,
       input.date,
-      input.note ?? null,
+      textOrNull(input.note),
+      textOrNull(input.place),
       input.isRecurring ? 1 : 0,
       now,
       now,
@@ -112,8 +126,8 @@ export async function listTransactions(filters: TransactionFilters = {}): Promis
     params.push(filters.endDate);
   }
   if (filters.search) {
-    conditions.push('(note LIKE ? OR category_id LIKE ?)');
-    params.push(`%${filters.search}%`, `%${filters.search}%`);
+    conditions.push('(note LIKE ? OR place LIKE ? OR category_id LIKE ?)');
+    params.push(`%${filters.search}%`, `%${filters.search}%`, `%${filters.search}%`);
   }
 
   const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
@@ -133,17 +147,22 @@ export async function updateTransaction(
   if (!existing) return null;
 
   const now = new Date().toISOString();
+  // Optional fields: a key that is present (even as undefined/empty) sets or clears the value;
+  // a missing key keeps the stored one. COALESCE alone could never clear a field.
+  const optional = <K extends 'paymentMethodId' | 'note' | 'place'>(key: K) =>
+    key in input ? textOrNull(input[key]) : (existing[key] ?? null);
 
   await db.runAsync(
     `UPDATE transactions
-     SET type = COALESCE(?, type),
-         amount_cents = COALESCE(?, amount_cents),
-         currency = COALESCE(?, currency),
-         category_id = COALESCE(?, category_id),
-         payment_method_id = COALESCE(?, payment_method_id),
-         date = COALESCE(?, date),
-         note = COALESCE(?, note),
-         is_recurring = COALESCE(?, is_recurring),
+     SET type = ?,
+         amount_cents = ?,
+         currency = ?,
+         category_id = ?,
+         payment_method_id = ?,
+         date = ?,
+         note = ?,
+         place = ?,
+         is_recurring = ?,
          updated_at = ?
      WHERE id = ?`,
     [
@@ -151,10 +170,11 @@ export async function updateTransaction(
       input.amount?.cents ?? existing.amount.cents,
       input.amount?.currency ?? existing.amount.currency,
       input.categoryId ?? existing.categoryId,
-      input.paymentMethodId ?? existing.paymentMethodId ?? null,
+      optional('paymentMethodId'),
       input.date ?? existing.date,
-      input.note ?? existing.note ?? null,
-      input.isRecurring ?? existing.isRecurring ? 1 : 0,
+      optional('note'),
+      optional('place'),
+      (input.isRecurring ?? existing.isRecurring) ? 1 : 0,
       now,
       id,
     ]

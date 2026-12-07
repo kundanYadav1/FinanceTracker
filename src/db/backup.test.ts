@@ -64,6 +64,24 @@ describe('backup round trip', () => {
     expect(await readSnapshot(db, '1.0.0', NOW)).toEqual(before);
   });
 
+  it('round-trips the place of a transaction and restores older backups without it', async () => {
+    const db = await seededDb();
+    await db.runAsync("UPDATE transactions SET place = 'Bhatbhateni' WHERE id = 't1'");
+    const snapshot = await readSnapshot(db, '1.0.0', NOW);
+    expect(snapshot.transactions.find((t) => t.id === 't1')?.place).toBe('Bhatbhateni');
+
+    const legacy = {
+      ...snapshot,
+      schemaVersion: 5,
+      transactions: snapshot.transactions.map(({ place: _place, ...rest }) => rest),
+    };
+    const parsed = parseBackup(JSON.stringify(legacy), SCHEMA_VERSION);
+    expect(parsed.ok).toBe(true);
+    await replaceAllData(db, (parsed as { ok: true; backup: BackupFile }).backup);
+    const restored = await readSnapshot(db, '1.0.0', NOW);
+    expect(restored.transactions.every((t) => t.place === null)).toBe(true);
+  });
+
   it('reads CSV rows with category and payment names', async () => {
     const db = await seededDb();
     const rows = await readCsvRows(db);

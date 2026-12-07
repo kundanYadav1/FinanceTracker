@@ -1,5 +1,9 @@
 import { create } from 'zustand';
-import { getDatabase } from '@/db/database';
+import * as SettingsDB from '@/db/appSettings';
+import * as ProfileDB from '@/db/profile';
+import type { CalendarKind } from '@/domain/calendar/format';
+import { defaultGuideLanguage, GUIDE_VERSION, type GuideLanguage } from '@/domain/onboarding/content';
+import { getLocales } from 'expo-localization';
 import type { Category, PaymentMethod } from '@/db/seed';
 import * as BudgetDB from '@/db/budgets';
 import type { BudgetScope, BudgetVersion } from '@/domain/budget';
@@ -17,16 +21,21 @@ import {
 import { refreshNotifications } from '@/services/notifications/scheduler';
 import type { Money } from '@/utils/money';
 
+function deviceLanguage(): string | null {
+  try {
+    return getLocales()[0]?.languageCode ?? null;
+  } catch {
+    return null;
+  }
+}
+
 /** Re-evaluates notifications after data changes; fire-and-forget and never throws. */
 function notifyChanged(): void {
   void refreshNotifications();
 }
 
-export type Profile = {
-  id: string;
-  name: string;
-  currency: string;
-};
+export type { Profile } from '@/db/profile';
+type Profile = ProfileDB.Profile;
 
 type AppState = {
   profile: Profile | null;
@@ -37,6 +46,20 @@ type AppState = {
   goals: SavingsGoal[];
   notificationSettings: NotificationSettings;
   isLoaded: boolean;
+  /** Calendar for entering and showing dates; storage is always AD (ADR-0016). */
+  calendar: CalendarKind;
+  setCalendar: (calendar: CalendarKind) => Promise<void>;
+  /** First-run guide progress (persisted). */
+  guide: SettingsDB.GuideState;
+  /** The user asked to see the guide again from the menu (session only). */
+  guideReplay: boolean;
+  /** Show the Home tour now (session only). */
+  tourRequested: boolean;
+  setGuideLanguage: (language: GuideLanguage) => Promise<void>;
+  /** Close the slides; `tour` starts the Home tour, otherwise the tour is marked as declined. */
+  finishGuide: (options: { tour: boolean }) => Promise<void>;
+  completeTour: () => Promise<void>;
+  replayGuide: () => void;
   /** Session-only privacy mask for amounts. */
   hideAmounts: boolean;
   toggleHideAmounts: () => void;
@@ -74,12 +97,16 @@ export const useAppStore = create<AppState>((set, get) => ({
   goals: [],
   notificationSettings: DEFAULT_NOTIFICATION_SETTINGS,
   isLoaded: false,
+  calendar: 'AD',
+  guide: { version: GUIDE_VERSION, language: 'en', tourDone: true },
+  guideReplay: false,
+  tourRequested: false,
   hideAmounts: false,
   toggleHideAmounts: () => set((state) => ({ hideAmounts: !state.hideAmounts })),
 
   load: async () => {
     await SeedDB.seedDefaultData();
-    const [categories, paymentMethods, transactions, budgetVersions, goals, notificationSettings] =
+    const [categories, paymentMethods, transactions, budgetVersions, goals, notificationSettings, profile, calendar, storedGuide] =
       await Promise.all([
         SeedDB.getCategories(),
         SeedDB.getPaymentMethods(),
@@ -87,8 +114,52 @@ export const useAppStore = create<AppState>((set, get) => ({
         BudgetDB.getBudgetVersions(),
         GoalDB.getGoals(),
         NotificationDB.getNotificationSettings(),
+        ProfileDB.getProfile(),
+        SettingsDB.getCalendar(),
+        SettingsDB.getGuideState(),
       ]);
-    set({ categories, paymentMethods, transactions, budgetVersions, goals, notificationSettings, isLoaded: true });
+    // Before the guide has ever been finished, a Nepali phone starts the guide in Nepali.
+    const guide =
+      storedGuide.version === 0 && storedGuide.language === 'en'
+        ? { ...storedGuide, language: defaultGuideLanguage(deviceLanguage()) }
+        : storedGuide;
+    set({
+      categories,
+      paymentMethods,
+      transactions,
+      budgetVersions,
+      goals,
+      notificationSettings,
+      profile,
+      calendar,
+      guide,
+      isLoaded: true,
+    });
+  },
+
+  setGuideLanguage: async (language) => {
+    const guide = { ...get().guide, language };
+    set({ guide });
+    await SettingsDB.saveGuideState(guide);
+  },
+
+  finishGuide: async ({ tour }) => {
+    const guide = { ...get().guide, version: GUIDE_VERSION, tourDone: tour ? get().guide.tourDone : true };
+    set({ guide, guideReplay: false, tourRequested: tour });
+    await SettingsDB.saveGuideState(guide);
+  },
+
+  completeTour: async () => {
+    const guide = { ...get().guide, tourDone: true };
+    set({ guide, tourRequested: false });
+    await SettingsDB.saveGuideState(guide);
+  },
+
+  replayGuide: () => set({ guideReplay: true }),
+
+  setCalendar: async (calendar) => {
+    set({ calendar });
+    await SettingsDB.saveCalendar(calendar);
   },
 
   updateNotificationSettings: async (partial) => {
@@ -118,13 +189,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const next: Profile = profile
       ? { ...profile, ...partial }
       : { id: 'default', name: partial.name ?? '', currency: partial.currency ?? 'INR' };
-    const db = await getDatabase();
-    await db.runAsync(
-      `INSERT INTO profiles (id, name, currency, updated_at)
-       VALUES (?, ?, ?, datetime('now'))
-       ON CONFLICT(id) DO UPDATE SET name = excluded.name, currency = excluded.currency, updated_at = datetime('now')`,
-      [next.id, next.name, next.currency]
-    );
+    await ProfileDB.saveProfile(next);
     set({ profile: next });
   },
 

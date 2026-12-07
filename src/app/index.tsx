@@ -1,9 +1,10 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/kosh/icons';
-import { KoshLogo } from '@/components/kosh/logo';
+import { HomeTour } from '@/components/onboarding/HomeTour';
+import { SideMenu } from '@/components/side-menu';
 import { RecommendationCard } from '@/components/recommendation-card';
 import {
   Amount,
@@ -20,6 +21,8 @@ import {
   TransactionRow,
 } from '@/components/kosh/kosh';
 import { Space } from '@/constants/theme';
+import { formatDate } from '@/domain/calendar/format';
+import { HOME_TOUR_STEPS } from '@/domain/onboarding/content';
 import { budgetWarnings, buildBudgetLines, monthlyBudgetSummary } from '@/domain/budget';
 import {
   daysLeftInMonth,
@@ -45,8 +48,19 @@ function greeting(hour: number): string {
 export default function DashboardScreen() {
   const router = useRouter();
   const theme = useTheme();
-  const { transactions, categories, budgetVersions, goals, paymentMethods, hideAmounts, toggleHideAmounts } =
+  const { transactions, categories, budgetVersions, goals, paymentMethods, hideAmounts, toggleHideAmounts, profile, calendar } =
     useAppStore();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const guideLanguage = useAppStore((s) => s.guide.language);
+  const tourRequested = useAppStore((s) => s.tourRequested);
+  const completeTour = useAppStore((s) => s.completeTour);
+  // Controls the Home tour points at.
+  const menuRef = useRef<View>(null);
+  const heroRef = useRef<View>(null);
+  const addRef = useRef<View>(null);
+  const bellRef = useRef<View>(null);
+  const eyeRef = useRef<View>(null);
+  const firstName = profile?.name.trim().split(/\s+/)[0] ?? '';
   const { openNew, openEdit, sheet } = useTransactionEditor();
 
   const now = new Date();
@@ -78,26 +92,37 @@ export default function DashboardScreen() {
       <Screen>
         <View style={styles.top}>
           <View style={styles.brand}>
-            <KoshLogo size={44} />
+            <View ref={menuRef} collapsable={false}>
+              <IconButton label="Open menu" onPress={() => setMenuOpen(true)}>
+                <Icon name="menu" color={theme.ink} />
+              </IconButton>
+            </View>
             <View style={{ flexShrink: 1 }}>
-              <KText variant="title" accessibilityRole="header">
-                {greeting(now.getHours())}
+              <KText variant="title" accessibilityRole="header" numberOfLines={1}>
+                {firstName ? `${greeting(now.getHours())}, ${firstName}` : greeting(now.getHours())}
               </KText>
-              <KText variant="caption">{monthLabel(now)}</KText>
+              <KText variant="caption">
+                {calendar === 'BS' ? `${formatDate(today, 'BS')} · ${monthLabel(now)}` : monthLabel(now)}
+              </KText>
             </View>
           </View>
           <View style={styles.actions}>
-            <IconButton label="Settings" onPress={() => router.push('/settings' as '/')}>
-              <Icon name="bell" color={theme.ink} />
-            </IconButton>
-            <IconButton
-              label={hideAmounts ? 'Show amounts' : 'Hide amounts'}
-              onPress={toggleHideAmounts}>
-              <Icon name={hideAmounts ? 'eye-off' : 'eye'} color={theme.ink} />
-            </IconButton>
+            <View ref={bellRef} collapsable={false}>
+              <IconButton label="Notification settings" onPress={() => router.push('/settings/notifications' as '/')}>
+                <Icon name="bell" color={theme.ink} />
+              </IconButton>
+            </View>
+            <View ref={eyeRef} collapsable={false}>
+              <IconButton
+                label={hideAmounts ? 'Show amounts' : 'Hide amounts'}
+                onPress={toggleHideAmounts}>
+                <Icon name={hideAmounts ? 'eye-off' : 'eye'} color={theme.ink} />
+              </IconButton>
+            </View>
           </View>
         </View>
 
+        <View ref={heroRef} collapsable={false}>
         <Card style={{ gap: Space.s3 }}>
           <KText variant="overline">{limit ? 'Left to spend this month' : 'Saved this month'}</KText>
           <Amount money={money(heroCents)} size="xl" masked={hideAmounts} />
@@ -122,6 +147,7 @@ export default function DashboardScreen() {
             <KText variant="caption">Set a budget to see how much you can still spend.</KText>
           )}
         </Card>
+        </View>
 
         {budgetAlerts.length > 0 ? (
           <Card tint style={{ gap: Space.s2 }}>
@@ -138,9 +164,11 @@ export default function DashboardScreen() {
         ) : null}
 
         <View style={styles.pair}>
-          <Button block onPress={() => openNew('expense')} style={{ flex: 1 }}>
-            Add expense
-          </Button>
+          <View ref={addRef} collapsable={false} style={{ flex: 1 }}>
+            <Button block onPress={() => openNew('expense')}>
+              Add expense
+            </Button>
+          </View>
           <Button block variant="secondary" onPress={() => openNew('income')} style={{ flex: 1 }}>
             Add income
           </Button>
@@ -230,6 +258,7 @@ export default function DashboardScreen() {
                   key={t.id}
                   category={catName(t.categoryId)}
                   note={t.note}
+                  place={t.place}
                   type={t.type}
                   money={t.amount}
                   meta={pmName(t.paymentMethodId)}
@@ -271,6 +300,14 @@ export default function DashboardScreen() {
         ))}
       </BottomSheet>
       {sheet}
+      <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
+      <HomeTour
+        visible={tourRequested && !menuOpen}
+        steps={HOME_TOUR_STEPS}
+        targets={{ menu: menuRef, hero: heroRef, add: addRef, bell: bellRef, eye: eyeRef }}
+        language={guideLanguage}
+        onDone={() => void completeTour()}
+      />
     </>
   );
 }

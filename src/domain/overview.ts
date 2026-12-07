@@ -1,6 +1,7 @@
 import { BUDGET_WARNING_PERCENT } from '@/domain/budget';
 import type { Transaction } from '@/db/transactions';
 import type { Money } from '@/utils/money';
+import { formatDate, type CalendarKind } from './calendar/format';
 
 export const DEFAULT_CURRENCY = 'INR';
 
@@ -28,11 +29,12 @@ export function monthLabel(d: Date): string {
   return `${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getMonth()]} ${d.getFullYear()}`;
 }
 
-/** `20 Nov`, or `Today` / `Yesterday` relative to `now`. */
-export function dateGroupLabel(dateKey: string, now: Date): string {
+/** `20 Nov` (AD) or `5 Poush` (BS), or `Today` / `Yesterday` relative to `now`. */
+export function dateGroupLabel(dateKey: string, now: Date, calendar: CalendarKind = 'AD'): string {
   if (dateKey === toDateKey(now)) return 'Today';
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   if (dateKey === toDateKey(yesterday)) return 'Yesterday';
+  if (calendar === 'BS') return formatDate(dateKey, 'BS', { withYear: false });
   const [, m, d] = dateKey.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]}`;
 }
@@ -55,7 +57,7 @@ export function sumMonth(transactions: Transaction[], type: 'income' | 'expense'
 export type DateGroup = { dateKey: string; label: string; netCents: number; rows: Transaction[] };
 
 /** Group transactions by day, newest day first. `netCents` is income minus expenses. */
-export function groupByDate(transactions: Transaction[], now: Date): DateGroup[] {
+export function groupByDate(transactions: Transaction[], now: Date, calendar: CalendarKind = 'AD'): DateGroup[] {
   const map = new Map<string, Transaction[]>();
   for (const t of transactions) {
     const key = t.date.slice(0, 10);
@@ -67,7 +69,7 @@ export function groupByDate(transactions: Transaction[], now: Date): DateGroup[]
     .sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
     .map(([dateKey, rows]) => ({
       dateKey,
-      label: dateGroupLabel(dateKey, now),
+      label: dateGroupLabel(dateKey, now, calendar),
       netCents: rows.reduce((s, t) => s + (t.type === 'income' ? t.amount.cents : -t.amount.cents), 0),
       rows,
     }));

@@ -25,7 +25,7 @@ type ListItem = { kind: 'head'; key: string; group: Group } | { kind: 'row'; key
 
 export default function TransactionsScreen() {
   const theme = useTheme();
-  const { transactions, categories, paymentMethods, removeTransaction, hideAmounts } = useAppStore();
+  const { transactions, categories, paymentMethods, removeTransaction, hideAmounts, calendar } = useAppStore();
   const { openNew, openEdit, sheet } = useTransactionEditor();
 
   const [filter, setFilter] = useState<TypeFilter>('all');
@@ -38,10 +38,10 @@ export default function TransactionsScreen() {
   const needle = search.trim().toLowerCase();
   const filtered = transactions.filter((t) => {
     if (filter !== 'all' && t.type !== filter) return false;
-    if (needle && !`${catName(t.categoryId)} ${t.note ?? ''}`.toLowerCase().includes(needle)) return false;
+    if (needle && !`${catName(t.categoryId)} ${t.note ?? ''} ${t.place ?? ''}`.toLowerCase().includes(needle)) return false;
     return true;
   });
-  const groups = groupByDate(filtered, new Date());
+  const groups = groupByDate(filtered, new Date(), calendar);
 
   const confirmDelete = (t: Transaction) =>
     Alert.alert('Delete transaction?', `${t.note || catName(t.categoryId)} will be removed.`, [
@@ -74,7 +74,7 @@ export default function TransactionsScreen() {
           autoFocus
           value={search}
           onChangeText={setSearch}
-          placeholder="Search by category or note"
+          placeholder="Search category, item or place"
           placeholderTextColor={theme.inkMuted}
           style={[styles.input, { backgroundColor: theme.surface200, borderColor: theme.lineStrong, color: theme.ink }]}
         />
@@ -143,6 +143,7 @@ export default function TransactionsScreen() {
                 <TransactionRow
                   category={catName(item.t.categoryId)}
                   note={item.t.note}
+                  place={item.t.place}
                   type={item.t.type}
                   money={item.t.amount}
                   meta={pmName(item.t.paymentMethodId)}

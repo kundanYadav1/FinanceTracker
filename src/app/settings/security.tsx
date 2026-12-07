@@ -1,34 +1,52 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, StyleSheet, Switch, View } from 'react-native';
 
 import { Button, Card, KText, Screen, SectionHeading, Segmented } from '@/components/kosh/kosh';
+import { LockSetup } from '@/components/lock/LockSetup';
 import { PinEntryModal } from '@/components/lock/PinEntryModal';
 import { Space } from '@/constants/theme';
-import { isWeakPin, remainingLockoutSec } from '@/domain/lock/policy';
-import { LOCK_TIMEOUT_OPTIONS } from '@/domain/security/types';
+import { remainingLockoutSec } from '@/domain/lock/policy';
+import { biometricMessage, LOCK_TIMEOUT_OPTIONS, lockMethodLabel, type LockMethod } from '@/domain/security/types';
 import { useTheme } from '@/hooks/use-theme';
-import { authenticateBiometric, isBiometricAvailable } from '@/services/lock/biometric';
-import { changePin, removePin, setPin, verifyPin, type VerifyResult } from '@/services/lock/pinService';
+import { isBiometricAvailable } from '@/services/lock/biometric';
+import { verifyPin, type VerifyResult } from '@/services/lock/pinService';
 import { useLockStore } from '@/store/lockStore';
 
-type Flow = null | 'enable' | 'disable' | 'change-current' | 'change-new';
+/** enable: turn the lock on · change: replace PIN/pattern (or switch type) · disable: turn it off. */
+type Purpose = 'enable' | 'change' | 'disable';
+type Flow =
+  | null
+  | { step: 'setup'; purpose: 'enable' | 'change' }
+  | { step: 'verify'; purpose: Exclude<Purpose, 'enable'> };
 
-function failureMessage(result: VerifyResult): string | null {
+function failureMessage(result: VerifyResult, noun: string): string | null {
   if (result.ok) return null;
   if (result.reason === 'locked') return `Too many attempts. Try again in ${remainingLockoutSec(result.lockedUntil, Date.now())}s.`;
-  if (result.reason === 'wrong') return 'Wrong PIN.';
-  return 'No PIN is set.';
+  if (result.reason === 'wrong') return `Wrong ${noun}.`;
+  return `No ${noun} is set.`;
 }
 
 export default function SecurityScreen() {
   const router = useRouter();
   const theme = useTheme();
+  const { intent } = useLocalSearchParams<{ intent?: string }>();
   const settings = useLockStore((s) => s.settings);
   const update = useLockStore((s) => s.updateSettings);
-  const [flow, setFlow] = useState<Flow>(null);
+  const enableLock = useLockStore((s) => s.enableLock);
+  const disableLock = useLockStore((s) => s.disableLock);
+  const changeLock = useLockStore((s) => s.changeLock);
+  const setBiometric = useLockStore((s) => s.setBiometric);
+  // Arriving from the side menu's biometric switch with no lock yet: start the lock setup straight away.
+  const [flow, setFlow] = useState<Flow>(() =>
+    intent === 'biometric' && !settings.lockEnabled ? { step: 'setup', purpose: 'enable' } : null,
+  );
   const [bioAvailable, setBioAvailable] = useState(false);
-  const currentPin = useRef('');
+  const currentSecret = useRef('');
+  /** Turn biometrics on once the lock has been set up (when arriving from the side menu's biometric switch). */
+  const wantsBiometric = useRef(intent === 'biometric');
+
+  const currentNoun = settings.lockMethod === 'pattern' ? 'pattern' : 'PIN';
 
   useEffect(() => {
     isBiometricAvailable().then(setBioAvailable);
@@ -38,8 +56,30 @@ export default function SecurityScreen() {
     update(partial).catch(() => Alert.alert('Not saved', 'Your setting could not be saved. Please try again.'));
 
   const toggleBiometric = async (on: boolean) => {
-    if (!on) return save({ biometricEnabled: false });
-    if (await authenticateBiometric('Confirm to turn on biometric unlock')) await save({ biometricEnabled: true });
+    const message = biometricMessage(await setBiometric(on));
+    if (message) Alert.alert('Biometric unlock', message);
+  };
+
+  const close = () => {
+    currentSecret.current = '';
+    setFlow(null);
+  };
+
+  const onNewSecret = async (purpose: 'enable' | 'change', method: LockMethod, secret: string) => {
+    if (purpose === 'enable') {
+      await enableLock(method, secret);
+      close();
+      if (wantsBiometric.current) {
+        wantsBiometric.current = false;
+        if (await isBiometricAvailable()) await toggleBiometric(true);
+      }
+      return null;
+    }
+    const result = await changeLock(currentSecret.current, method, secret);
+    if (!result.ok) return failureMessage(result, currentNoun);
+    close();
+    Alert.alert(`${lockMethodLabel(method)} saved`, `Use your new ${method === 'pattern' ? 'pattern' : 'PIN'} next time you unlock.`);
+    return null;
   };
 
   return (
@@ -48,44 +88,56 @@ export default function SecurityScreen() {
         Security
       </KText>
       <KText variant="caption">
-        The PIN keeps other people out of the app. It does not encrypt your data on the device.
+        The app lock keeps other people out of eKosh. It does not encrypt your data on the device.
       </KText>
 
       <Card style={{ gap: Space.s4 }}>
         <View style={styles.row}>
           <View style={{ flex: 1, gap: 2 }}>
             <KText variant="bodyStrong">App lock</KText>
-            <KText variant="caption">Ask for a PIN when eKosh opens.</KText>
+            <KText variant="caption">
+              {settings.lockEnabled
+                ? `On · unlock with your ${currentNoun}.`
+                : 'Ask for a PIN or pattern when eKosh opens.'}
+            </KText>
           </View>
           <Switch
             accessibilityLabel="App lock"
             value={settings.lockEnabled}
-            onValueChange={(on) => setFlow(on ? 'enable' : 'disable')}
+            onValueChange={(on) => setFlow(on ? { step: 'setup', purpose: 'enable' } : { step: 'verify', purpose: 'disable' })}
+            trackColor={{ true: theme.brand, false: theme.lineStrong }}
+          />
+        </View>
+
+        <View style={styles.row}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <KText variant="bodyStrong">Biometric unlock</KText>
+            <KText variant="caption">
+              {!bioAvailable
+                ? 'Not available on this device. Use a PIN or pattern instead.'
+                : settings.lockEnabled
+                  ? `Use fingerprint or face. Your ${currentNoun} always works too.`
+                  : 'Turn on the app lock first. Your PIN or pattern is the backup.'}
+            </KText>
+          </View>
+          <Switch
+            accessibilityLabel="Biometric unlock"
+            disabled={!bioAvailable}
+            value={settings.biometricEnabled}
+            onValueChange={(on) => {
+              if (on && !settings.lockEnabled) {
+                wantsBiometric.current = true;
+                setFlow({ step: 'setup', purpose: 'enable' });
+              } else void toggleBiometric(on);
+            }}
             trackColor={{ true: theme.brand, false: theme.lineStrong }}
           />
         </View>
 
         {settings.lockEnabled ? (
-          <>
-            <View style={styles.row}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <KText variant="bodyStrong">Biometric unlock</KText>
-                <KText variant="caption">
-                  {bioAvailable ? 'Use fingerprint or face. Your PIN always works too.' : 'Not available: set up biometrics in your phone’s settings.'}
-                </KText>
-              </View>
-              <Switch
-                accessibilityLabel="Biometric unlock"
-                disabled={!bioAvailable}
-                value={settings.biometricEnabled}
-                onValueChange={(on) => void toggleBiometric(on)}
-                trackColor={{ true: theme.brand, false: theme.lineStrong }}
-              />
-            </View>
-            <Button variant="secondary" onPress={() => setFlow('change-current')}>
-              Change PIN
-            </Button>
-          </>
+          <Button variant="secondary" onPress={() => setFlow({ step: 'verify', purpose: 'change' })}>
+            Change PIN or pattern
+          </Button>
         ) : null}
       </Card>
 
@@ -97,7 +149,9 @@ export default function SecurityScreen() {
             value={String(settings.lockTimeoutSec)}
             onChange={(v) => void save({ lockTimeoutSec: Number(v) as 0 | 60 | 300 })}
           />
-          <KText variant="caption">There is no way to recover a forgotten PIN. Keep a backup in Data &amp; backup.</KText>
+          <KText variant="caption">
+            {`There is no way to recover a forgotten ${currentNoun}. Keep a backup in Data & backup.`}
+          </KText>
         </>
       ) : null}
 
@@ -105,63 +159,32 @@ export default function SecurityScreen() {
         Done
       </Button>
 
-      <PinEntryModal
-        visible={flow === 'enable'}
-        title="Create a PIN"
-        hint="Use 4 to 6 digits. If you forget it, the only way back in is erasing the app's data, so back up first."
-        confirm
-        onCancel={() => setFlow(null)}
-        onSubmit={async (pin) => {
-          if (isWeakPin(pin)) return 'Too easy to guess. Avoid repeats and runs like 1234.';
-          await setPin(pin);
-          await update({ lockEnabled: true });
-          setFlow(null);
-          return null;
-        }}
+      <LockSetup
+        visible={flow?.step === 'setup'}
+        title={flow?.step === 'setup' && flow.purpose === 'change' ? 'New lock type' : 'Choose a lock type'}
+        currentMethod={flow?.step === 'setup' && flow.purpose === 'change' ? settings.lockMethod : undefined}
+        onClose={close}
+        onSubmit={(method, secret) => onNewSecret(flow?.step === 'setup' ? flow.purpose : 'enable', method, secret)}
       />
 
       <PinEntryModal
-        visible={flow === 'disable'}
-        title="Enter your PIN"
-        hint="Confirm your PIN to turn app lock off."
-        onCancel={() => setFlow(null)}
-        onSubmit={async (pin) => {
-          const result = await removePin(pin);
-          if (!result.ok) return failureMessage(result);
-          await update({ lockEnabled: false, biometricEnabled: false });
-          setFlow(null);
-          return null;
-        }}
-      />
-
-      <PinEntryModal
-        visible={flow === 'change-current'}
-        title="Enter current PIN"
-        onCancel={() => setFlow(null)}
-        onSubmit={async (pin) => {
-          const result = await verifyPin(pin);
-          if (!result.ok) return failureMessage(result);
-          currentPin.current = pin;
-          setFlow('change-new');
-          return null;
-        }}
-      />
-
-      <PinEntryModal
-        visible={flow === 'change-new'}
-        title="Choose a new PIN"
-        confirm
-        onCancel={() => {
-          currentPin.current = '';
-          setFlow(null);
-        }}
-        onSubmit={async (pin) => {
-          if (isWeakPin(pin)) return 'Too easy to guess. Avoid repeats and runs like 1234.';
-          const result = await changePin(currentPin.current, pin);
-          if (!result.ok) return failureMessage(result);
-          currentPin.current = '';
-          setFlow(null);
-          Alert.alert('PIN changed', 'Use your new PIN next time you unlock.');
+        visible={flow?.step === 'verify'}
+        method={settings.lockMethod}
+        title={settings.lockMethod === 'pattern' ? 'Draw your current pattern' : 'Enter your current PIN'}
+        hint={flow?.step === 'verify' && flow.purpose === 'disable' ? 'Confirm it’s you to turn app lock off.' : 'Confirm it’s you first.'}
+        onCancel={close}
+        onSubmit={async (secret) => {
+          if (flow?.step !== 'verify') return null;
+          if (flow.purpose === 'disable') {
+            const result = await disableLock(secret);
+            if (!result.ok) return failureMessage(result, currentNoun);
+            close();
+            return null;
+          }
+          const result = await verifyPin(secret);
+          if (!result.ok) return failureMessage(result, currentNoun);
+          currentSecret.current = secret;
+          setFlow({ step: 'setup', purpose: 'change' });
           return null;
         }}
       />

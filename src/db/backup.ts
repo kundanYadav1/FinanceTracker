@@ -54,6 +54,7 @@ export async function readSnapshot(db: BackupDb, appVersion: string, now = new D
         paymentMethodId: strOrNull(t.payment_method_id),
         date: str(t.date),
         note: strOrNull(t.note),
+        place: strOrNull(t.place),
         isRecurring: Number(t.is_recurring) === 1,
         createdAt: str(t.created_at),
         updatedAt: str(t.updated_at),
@@ -97,7 +98,7 @@ export async function readSnapshot(db: BackupDb, appVersion: string, now = new D
 
 export async function readCsvRows(db: BackupDb): Promise<CsvTransaction[]> {
   const rows = await db.getAllAsync<Row>(
-    `SELECT t.date, t.type, t.amount_cents, t.currency, t.note, t.is_recurring,
+    `SELECT t.date, t.type, t.amount_cents, t.currency, t.note, t.place, t.is_recurring,
             c.name AS category_name, p.name AS payment_name
        FROM transactions t
        LEFT JOIN categories c ON c.id = t.category_id
@@ -112,6 +113,7 @@ export async function readCsvRows(db: BackupDb): Promise<CsvTransaction[]> {
     categoryName: str(r.category_name ?? ''),
     paymentMethodName: str(r.payment_name ?? ''),
     note: str(r.note ?? ''),
+    place: str(r.place ?? ''),
     recurring: Number(r.is_recurring) === 1,
   }));
 }
@@ -157,9 +159,9 @@ export async function replaceAllData(db: BackupDb, b: BackupFile): Promise<void>
     }
     for (const t of b.transactions) {
       await db.runAsync(
-        `INSERT INTO transactions (id, type, amount_cents, currency, category_id, payment_method_id, date, note, is_recurring, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [t.id, t.type, t.amountMinor, t.currency, t.categoryId, t.paymentMethodId, t.date, t.note,
+        `INSERT INTO transactions (id, type, amount_cents, currency, category_id, payment_method_id, date, note, place, is_recurring, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [t.id, t.type, t.amountMinor, t.currency, t.categoryId, t.paymentMethodId, t.date, t.note, t.place ?? null,
           t.isRecurring ? 1 : 0, t.createdAt, t.updatedAt],
       );
     }

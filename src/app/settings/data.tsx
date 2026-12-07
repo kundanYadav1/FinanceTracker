@@ -17,6 +17,7 @@ const GENERIC_ERROR = 'Something went wrong. Your existing data was not changed.
 export default function DataScreen() {
   const router = useRouter();
   const lockEnabled = useLockStore((s) => s.settings.lockEnabled);
+  const lockMethod = useLockStore((s) => s.settings.lockMethod);
   const [busy, setBusy] = useState(false);
   const [gateOpen, setGateOpen] = useState(false);
   const pending = useRef<null | (() => void)>(null);
@@ -149,7 +150,8 @@ export default function DataScreen() {
 
       <PinEntryModal
         visible={gateOpen}
-        title="Enter your PIN"
+        method={lockMethod}
+        title={lockMethod === 'pattern' ? 'Draw your pattern' : 'Enter your PIN'}
         hint="Confirm it’s you to continue."
         onCancel={() => {
           pending.current = null;
@@ -161,7 +163,7 @@ export default function DataScreen() {
             if (result.reason === 'locked') {
               return `Too many attempts. Try again in ${remainingLockoutSec(result.lockedUntil, Date.now())}s.`;
             }
-            return 'Wrong PIN.';
+            return lockMethod === 'pattern' ? 'Wrong pattern.' : 'Wrong PIN.';
           }
           const action = pending.current;
           pending.current = null;

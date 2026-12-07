@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { DatePicker } from '@/components/date-picker';
 import { BottomSheet, Button, Chip, KText, Segmented } from '@/components/kosh/kosh';
 import { FontFamily, Radius, Space, TapMin } from '@/constants/theme';
 import type { Category, PaymentMethod } from '@/db/seed';
+import type { CalendarKind } from '@/domain/calendar/format';
 import { DEFAULT_CURRENCY, toDateKey } from '@/domain/overview';
 import { useTheme } from '@/hooks/use-theme';
 import type { Money } from '@/utils/money';
@@ -15,9 +17,15 @@ export type TransactionDraft = {
   categoryId: string;
   paymentMethodId?: string;
   date: string;
+  /** What was bought (or what the income was for). */
   note?: string;
+  /** Where: shop, market or place. */
+  place?: string;
   isRecurring: boolean;
 };
+
+/** Longest remark accepted, per field. */
+export const REMARK_MAX_LENGTH = 200;
 
 export type TransactionSheetProps = {
   visible: boolean;
@@ -26,6 +34,9 @@ export type TransactionSheetProps = {
   /** Existing transaction to edit; omit to add. */
   transaction?: (TransactionDraft & { id: string }) | null;
   initialType?: 'income' | 'expense';
+  /** Calendar for the date picker; the saved date is always AD. */
+  calendar: CalendarKind;
+  onCalendarChange: (calendar: CalendarKind) => void;
   onSave: (input: TransactionDraft) => void | Promise<void>;
   onClose: () => void;
 };
@@ -47,6 +58,8 @@ function TransactionForm({
   paymentMethods,
   transaction,
   initialType = 'expense',
+  calendar,
+  onCalendarChange,
   onSave,
 }: TransactionSheetProps) {
   const theme = useTheme();
@@ -56,6 +69,7 @@ function TransactionForm({
   const [paymentMethodId, setPaymentMethodId] = useState(transaction?.paymentMethodId ?? '');
   const [date, setDate] = useState(transaction?.date.slice(0, 10) ?? toDateKey(new Date()));
   const [note, setNote] = useState(transaction?.note ?? '');
+  const [place, setPlace] = useState(transaction?.place ?? '');
   const [isRecurring, setIsRecurring] = useState(transaction?.isRecurring ?? false);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +93,7 @@ function TransactionForm({
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-      setError('Enter the date as YYYY-MM-DD.');
+      setError('Pick a date.');
       return;
     }
     if (!categoryId) {
@@ -94,6 +108,7 @@ function TransactionForm({
       paymentMethodId: paymentMethodId || undefined,
       date,
       note: note.trim() || undefined,
+      place: place.trim() || undefined,
       isRecurring,
     });
   };
@@ -141,17 +156,30 @@ function TransactionForm({
         </View>
       </View>
 
-      <View style={{ gap: Space.s1 }}>
-        <KText variant="overline">Date</KText>
+      <View style={{ gap: Space.s2 }}>
+        <KText variant="overline">Remark (optional)</KText>
         <TextInput
-          accessibilityLabel="Date"
-          value={date}
-          onChangeText={setDate}
-          placeholder="YYYY-MM-DD"
+          accessibilityLabel={type === 'income' ? 'What was it for' : 'What did you buy'}
+          value={note}
+          onChangeText={setNote}
+          placeholder={type === 'income' ? 'What was it for? e.g. November salary' : 'What did you buy? e.g. Rice, oil, vegetables'}
           placeholderTextColor={theme.inkMuted}
+          maxLength={REMARK_MAX_LENGTH}
+          returnKeyType="next"
+          style={inputStyle}
+        />
+        <TextInput
+          accessibilityLabel={type === 'income' ? 'From where' : 'Where'}
+          value={place}
+          onChangeText={setPlace}
+          placeholder={type === 'income' ? 'From where? e.g. Office' : 'Where? e.g. Bhatbhateni, Kathmandu'}
+          placeholderTextColor={theme.inkMuted}
+          maxLength={REMARK_MAX_LENGTH}
           style={inputStyle}
         />
       </View>
+
+      <DatePicker value={date} onChange={setDate} calendar={calendar} onCalendarChange={onCalendarChange} />
 
       <View style={{ gap: Space.s2 }}>
         <KText variant="overline">Payment method</KText>
@@ -165,18 +193,6 @@ function TransactionForm({
             />
           ))}
         </View>
-      </View>
-
-      <View style={{ gap: Space.s1 }}>
-        <KText variant="overline">Note</KText>
-        <TextInput
-          accessibilityLabel="Note"
-          value={note}
-          onChangeText={setNote}
-          placeholder="Groceries for the week"
-          placeholderTextColor={theme.inkMuted}
-          style={inputStyle}
-        />
       </View>
 
       <View style={styles.chips}>

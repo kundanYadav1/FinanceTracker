@@ -11,7 +11,9 @@ import AppTabs from '@/components/app-tabs';
 import { ErrorScreen } from '@/components/kosh/error-screen';
 import { BottomSheet, Button, KText } from '@/components/kosh/kosh';
 import { LockScreen } from '@/components/lock/LockScreen';
+import { GuideHost } from '@/components/onboarding/GuideHost';
 import { Colors } from '@/constants/theme';
+import { shouldShowGuide } from '@/domain/onboarding/content';
 import { useUpdateCheck } from '@/hooks/use-update-check';
 import { registerNotificationTask } from '@/services/notifications/background';
 import {
@@ -39,6 +41,7 @@ export default function TabLayout() {
   const [fontsLoaded, fontError] = useFonts({ Manrope_500Medium, Manrope_700Bold, Fraunces_600SemiBold });
   const load = useAppStore((s) => s.load);
   const isLoaded = useAppStore((s) => s.isLoaded);
+  const showGuide = useAppStore((s) => shouldShowGuide(s.guide.version) || s.guideReplay);
   const lockReady = useLockStore((s) => s.ready);
   const locked = useLockStore((s) => s.locked);
   const privacyCover = useLockStore((s) => s.settings.privacyCover);
@@ -93,8 +96,9 @@ export default function TabLayout() {
   const setupDone = useRef(false);
 
   // Once data is loaded: ask for permission on first launch, then schedule and check notifications.
+  // While the first-run guide is open it asks (with an explanation); this only asks if the user skipped that step.
   useEffect(() => {
-    if (!isLoaded || !lockReady || locked || setupDone.current) return;
+    if (!isLoaded || !lockReady || locked || showGuide || setupDone.current) return;
     setupDone.current = true;
     (async () => {
       const { notificationSettings, updateNotificationSettings } = useAppStore.getState();
@@ -106,7 +110,7 @@ export default function TabLayout() {
       }
       await registerNotificationTask();
     })().catch((e) => console.warn('Notification setup failed', e));
-  }, [isLoaded, lockReady, locked]);
+  }, [isLoaded, lockReady, locked, showGuide]);
 
   // Tapping a notification opens the relevant screen (after unlock, if the app is locked).
   useEffect(() => {
@@ -151,9 +155,9 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={theme}>
       <AnimatedSplashOverlay />
-      {locked ? <LockScreen /> : <AppTabs />}
+      {locked ? <LockScreen /> : showGuide ? <GuideHost /> : <AppTabs />}
       <BottomSheet
-        visible={update.status === 'ready' && !updateDismissed && !locked}
+        visible={update.status === 'ready' && !updateDismissed && !locked && !showGuide}
         title="Update ready"
         onClose={() => setUpdateDismissed(true)}>
         <KText variant="body">A new version has been downloaded. Restart to start using it. Your data stays on this device.</KText>

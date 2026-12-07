@@ -2,9 +2,12 @@ import { createHash } from 'crypto';
 
 import {
   hashPin,
+  isValidPattern,
   isValidPin,
+  isValidSecret,
   isWeakPin,
   lockoutSeconds,
+  patternMidpoint,
   remainingLockoutSec,
   safeEqual,
   shouldRelock,
@@ -52,5 +55,23 @@ describe('lock policy', () => {
     expect(await hashPin('1357', 's2', digest, 10)).not.toBe(a);
     expect(await hashPin('1358', 's1', digest, 10)).not.toBe(a);
     expect(a).not.toContain('1357');
+  });
+
+  it('validates patterns: 4-9 distinct dots from 0-8', () => {
+    for (const ok of ['0123', '03678', '012345678']) expect(isValidPattern(ok)).toBe(true);
+    for (const bad of ['', '012', '0129', '0110', 'abcd', '0123456780']) expect(isValidPattern(bad)).toBe(false);
+    expect(isValidSecret('pattern', '0123')).toBe(true);
+    expect(isValidSecret('pin', '0123')).toBe(true);
+    expect(isValidSecret('pin', '012345678')).toBe(false);
+  });
+
+  it('finds the dot passed over between two pattern dots', () => {
+    expect(patternMidpoint(0, 2)).toBe(1);
+    expect(patternMidpoint(0, 8)).toBe(4);
+    expect(patternMidpoint(6, 0)).toBe(3);
+    expect(patternMidpoint(2, 6)).toBe(4);
+    expect(patternMidpoint(0, 1)).toBeNull();
+    expect(patternMidpoint(0, 5)).toBeNull();
+    expect(patternMidpoint(0, 7)).toBeNull();
   });
 });

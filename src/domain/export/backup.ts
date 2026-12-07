@@ -32,6 +32,8 @@ const transaction = z.object({
   paymentMethodId: id.nullable(),
   date: dateKey,
   note: z.string().max(2000).nullable(),
+  /** Added in schema v6; older backups omit it. */
+  place: z.string().max(2000).nullable().optional(),
   isRecurring: z.boolean(),
   createdAt: timestamp,
   updatedAt: timestamp,

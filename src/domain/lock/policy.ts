@@ -9,6 +9,27 @@ export function isValidPin(pin: string): boolean {
   return new RegExp(`^[0-9]{${PIN_MIN_LENGTH},${PIN_MAX_LENGTH}}$`).test(pin);
 }
 
+/** Pattern nodes are numbered 0–8, left to right, top to bottom, on a 3×3 grid. */
+export const PATTERN_MIN_NODES = 4;
+
+/** A pattern is 4–9 distinct nodes, encoded as their digits in drawing order (e.g. "03678"). */
+export function isValidPattern(pattern: string): boolean {
+  return /^[0-8]{4,9}$/.test(pattern) && new Set(pattern).size === pattern.length;
+}
+
+/** The node passed over when moving from `a` to `b` (e.g. 0 → 2 passes 1), or null when they are neighbours. */
+export function patternMidpoint(a: number, b: number): number | null {
+  const [ar, ac, br, bc] = [Math.floor(a / 3), a % 3, Math.floor(b / 3), b % 3];
+  if ((ar + br) % 2 !== 0 || (ac + bc) % 2 !== 0) return null;
+  const mid = ((ar + br) / 2) * 3 + (ac + bc) / 2;
+  return mid === a || mid === b ? null : mid;
+}
+
+/** Validates a secret for the given lock method. */
+export function isValidSecret(method: 'pin' | 'pattern', secret: string): boolean {
+  return method === 'pattern' ? isValidPattern(secret) : isValidPin(secret);
+}
+
 /** True for PINs that are trivially guessable: repeated digits or a straight run (1234, 4321). */
 export function isWeakPin(pin: string): boolean {
   if (!isValidPin(pin)) return false;
