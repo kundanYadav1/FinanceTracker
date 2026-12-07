@@ -2,8 +2,10 @@ import * as Application from 'expo-application';
 import { useRouter } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { ApkUpdateSheet } from '@/components/apk-update-sheet';
 import { Button, Card, KText, Screen } from '@/components/kosh/kosh';
 import { Space } from '@/constants/theme';
+import { useApkUpdate } from '@/hooks/use-apk-update';
 import { useUpdateCheck } from '@/hooks/use-update-check';
 import { useLockStore } from '@/store/lockStore';
 
@@ -20,16 +22,23 @@ export default function SettingsHome() {
   const lockEnabled = useLockStore((s) => s.settings.lockEnabled);
   const lockMethod = useLockStore((s) => s.settings.lockMethod);
   const update = useUpdateCheck();
-  const updateHint =
-    update.status === 'checking'
+  const apkUpdate = useApkUpdate();
+  const updateHint = apkUpdate.release
+    ? `Version ${apkUpdate.release.version} is available. Tap to install.`
+    : update.status === 'checking' || apkUpdate.status === 'checking'
       ? 'Checking…'
       : update.status === 'ready'
         ? 'Update ready. Tap to restart.'
-        : update.status === 'none'
-          ? 'You have the latest version'
-          : update.status === 'error'
-            ? 'Could not check. Try again when online.'
+        : update.status === 'error' || apkUpdate.status === 'error'
+          ? 'Could not check. Try again when online.'
+          : update.status === 'none'
+            ? 'You have the latest version'
             : `Version ${Application.nativeApplicationVersion ?? ''}`.trim();
+  const onUpdatePress = () => {
+    if (!apkUpdate.release && update.status === 'ready') return void update.apply();
+    void apkUpdate.check();
+    void update.check();
+  };
 
   return (
     <Screen>
@@ -54,7 +63,7 @@ export default function SettingsHome() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Check for updates. ${updateHint}`}
-          onPress={() => (update.status === 'ready' ? void update.apply() : void update.check())}>
+          onPress={onUpdatePress}>
           <Card style={{ gap: 2 }}>
             <KText variant="bodyStrong">Check for updates</KText>
             <KText variant="caption">{updateHint}</KText>
@@ -64,6 +73,7 @@ export default function SettingsHome() {
       <Button variant="ghost" onPress={() => router.back()}>
         Done
       </Button>
+      <ApkUpdateSheet update={apkUpdate} />
     </Screen>
   );
 }

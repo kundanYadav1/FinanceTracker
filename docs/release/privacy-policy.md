@@ -10,7 +10,7 @@ Kosh is a personal finance app that works entirely on your device.
 
 **Backup and export:** Android cloud backup is turned off for Kosh. If you export a backup or CSV, the file is unencrypted and you decide where it goes; anyone with the file can read it.
 
-**Permissions:** notifications (optional reminders and alerts, generated on-device) and biometrics (optional unlock). Kosh does not access contacts, location, camera, microphone or SMS. It uses the network only for the anonymous open count above and to check for app updates.
+**Permissions:** notifications (optional reminders and alerts, generated on-device) and biometrics (optional unlock). Kosh does not access contacts, location, camera, microphone or SMS. It uses the network only for the anonymous open count above and to check for and download app updates (from Expo and GitHub, which see your IP address as with any download). If you choose to install a new version, Android asks you to allow installs from Kosh.
 
 **Deleting your data:** Settings → Data → Delete all data, or uninstall the app.
 
