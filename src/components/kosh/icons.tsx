@@ -18,7 +18,8 @@ export type IconName =
   | 'fingerprint'
   | 'shield'
   | 'database'
-  | 'refresh';
+  | 'refresh'
+  | 'filter';
 
 /** Lucide-style outline icons: 24px box, 1.75 stroke, rounded joins. */
 export function Icon({ name, color, size = 24 }: { name: IconName; color: string; size?: number }) {
@@ -98,6 +99,7 @@ export function Icon({ name, color, size = 24 }: { name: IconName; color: string
         </>
       )}
       {name === 'refresh' && <Path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5M20 4v4.5h-4.5" />}
+      {name === 'filter' && <Path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" />}
     </Svg>
   );
 }

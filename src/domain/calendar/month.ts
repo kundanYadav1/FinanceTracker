@@ -59,3 +59,19 @@ export function monthGrid(view: ViewMonth, calendar: CalendarKind): MonthGrid {
     })),
   };
 }
+
+/** Inclusive AD date keys: first and last day of `view`. */
+export type DateRange = { from: string; to: string };
+
+export function monthRange(view: ViewMonth, calendar: CalendarKind): DateRange {
+  const { days } = monthGrid(view, calendar);
+  return { from: days[0].dateKey, to: days[days.length - 1].dateKey };
+}
+
+/** First and last day of a BS year (Baisakh–Chaitra) or an AD year (Jan–Dec). */
+export function yearRange(year: number, calendar: CalendarKind): DateRange {
+  if (calendar === 'BS') {
+    return { from: monthRange({ year, month: 1 }, 'BS').from, to: monthRange({ year, month: 12 }, 'BS').to };
+  }
+  return { from: `${year}-01-01`, to: `${year}-12-31` };
+}

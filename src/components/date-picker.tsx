@@ -17,13 +17,17 @@ type Props = {
   onCalendarChange: (calendar: CalendarKind) => void;
   /** Latest selectable date (AD key). Defaults to today: transactions are not recorded in the future. */
   maxDate?: string;
+  /** Field label. Defaults to "Date". */
+  label?: string;
+  /** Hide the Today / Yesterday shortcuts (e.g. for range ends). */
+  hideShortcuts?: boolean;
 };
 
 /**
  * Date field with Today / Yesterday shortcuts and an inline month calendar in AD or Bikram Sambat.
  * Inline rather than a second modal, so it works inside the transaction bottom sheet.
  */
-export function DatePicker({ value, onChange, calendar, onCalendarChange, maxDate }: Props) {
+export function DatePicker({ value, onChange, calendar, onCalendarChange, maxDate, label = 'Date', hideShortcuts }: Props) {
   const theme = useTheme();
   const now = new Date();
   const today = toDateKey(now);
@@ -50,10 +54,10 @@ export function DatePicker({ value, onChange, calendar, onCalendarChange, maxDat
 
   return (
     <View style={{ gap: Space.s2 }}>
-      <KText variant="overline">Date</KText>
+      <KText variant="overline">{label}</KText>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`Date, ${formatDateWithAd(value, calendar)}. ${open ? 'Close' : 'Open'} calendar`}
+        accessibilityLabel={`${label}, ${formatDateWithAd(value, calendar)}. ${open ? 'Close' : 'Open'} calendar`}
         accessibilityState={{ expanded: open }}
         onPress={() => {
           if (!open) setView(monthOf(value, calendar));
@@ -69,10 +73,12 @@ export function DatePicker({ value, onChange, calendar, onCalendarChange, maxDat
         </KText>
       </Pressable>
 
-      <View style={styles.chips}>
-        <Chip label="Today" selected={value === today} onPress={() => pick(today)} />
-        <Chip label="Yesterday" selected={value === yesterday} onPress={() => pick(yesterday)} />
-      </View>
+      {hideShortcuts ? null : (
+        <View style={styles.chips}>
+          <Chip label="Today" selected={value === today} onPress={() => pick(today)} />
+          <Chip label="Yesterday" selected={value === yesterday} onPress={() => pick(yesterday)} />
+        </View>
+      )}
 
       {open ? (
         <View style={[styles.panel, { backgroundColor: theme.surface100, borderColor: theme.line }]}>

@@ -1,5 +1,5 @@
 import { BS_FIRST_YEAR, BS_LAST_YEAR } from './bs';
-import { monthGrid, monthOf, monthTitle, shiftViewMonth } from './month';
+import { monthGrid, monthOf, monthRange, monthTitle, shiftViewMonth, yearRange } from './month';
 
 describe('calendar month view', () => {
   it('finds the month of a date in either calendar', () => {
@@ -32,5 +32,14 @@ describe('calendar month view', () => {
   it('stops at the edges of the BS table', () => {
     expect(shiftViewMonth({ year: BS_FIRST_YEAR, month: 1 }, -1, 'BS')).toBeNull();
     expect(shiftViewMonth({ year: BS_LAST_YEAR, month: 12 }, 1, 'BS')).toBeNull();
+  });
+});
+
+describe('month and year ranges', () => {
+  it('spans whole months and years in both calendars', () => {
+    expect(monthRange({ year: 2024, month: 2 }, 'AD')).toEqual({ from: '2024-02-01', to: '2024-02-29' });
+    expect(monthRange({ year: 2081, month: 9 }, 'BS')).toEqual({ from: '2024-12-16', to: '2025-01-13' });
+    expect(yearRange(2024, 'AD')).toEqual({ from: '2024-01-01', to: '2024-12-31' });
+    expect(yearRange(2081, 'BS')).toEqual({ from: '2024-04-13', to: '2025-04-13' });
   });
 });

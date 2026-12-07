@@ -1,0 +1,139 @@
+For FinanceTracker, I recommend 10 development phases (Phase 0–9). This gives us a controlled development process without making the project unnecessarily complicated.
+
+Every development phase will follow your mandatory workflow:
+
+## Our development methodology
+
+## 01
+
+SPEC
+
+## 02
+
+DESIGN
+
+## 03
+
+TASK
+
+## 04
+
+BUILD
+
+## 05
+
+TEST
+
+Each feature phase must pass all five stages before acceptance.
+
+## Complete project roadmap
+
+| Phase | Name                       | Main deliverable                                                               |
+| ----- | -------------------------- | ------------------------------------------------------------------------------ |
+| 0     | Environment & Agent Setup  | VS Code, Expo, dependencies, AGENTS.md, development rules                      |
+| 1     | Product Specification      | Approved PRS, requirements, user stories                                       |
+| 2     | System Design              | Architecture, database schema, navigation, UI/UX, business logic               |
+| 3     | Task Planning              | Implementation breakdown, dependencies, acceptance criteria                    |
+| 4     | Application Foundation     | Project structure, database, migrations, navigation, state management          |
+| 5     | Transaction Management     | Income, expenses, categories, transaction history                              |
+| 6     | Dashboard & Analytics      | Financial summaries, charts, spending analysis, reports                        |
+| 7     | Budget & Savings Goals     | Budgets, goal tracking, target dates, savings calculations                     |
+| 8     | Recommendation Engine      | Spending analysis, savings gap, expense reduction suggestions                  |
+| 9     | Security, Backup & Release | App lock, privacy, export/restore, notifications, testing, Android/iOS release |
+
+## What happens in each phase?
+
+Phase 0 — Environment & Agent Setup
+
+Already initiated. Establish our development environment and AI-agent rules.
+
+Phase 1 — Product Specification
+
+Currently underway. Review and finalize the Product Requirements Specification.
+
+Phase 2 — System Design
+
+Design the complete technical architecture, database relationships, screen layouts, navigation, financial calculation rules, and recommendation engine.
+
+Phase 3 — Task Planning
+
+Break the approved design into small implementation tasks. Each task gets its own requirements, affected files, dependencies, and testing criteria.
+
+Phase 4 — Application Foundation
+
+Build the actual application foundation, SQLite integration, database migrations, navigation, reusable components, and state management.
+
+Phase 5 — Transaction Management
+
+Implement income and expense management, including adding, editing, deleting, searching, filtering, and transaction categories.
+
+Phase 6 — Dashboard & Analytics
+
+Show income, expenses, savings, category breakdowns, spending history, and financial reports.
+
+Phase 7 — Budget & Savings Goals
+
+Implement monthly/category budgets, multiple savings goals, target amounts, deadlines, required monthly savings, and progress tracking.
+
+Phase 8 — Recommendation Engine
+
+Build the intelligence layer that identifies excessive spending, potential savings, budget risks, and savings-goal shortfalls.
+
+Phase 9 — Security, Backup & Release
+
+Implement security features, CSV/JSON export, backup and restoration, notifications, accessibility, performance optimization, automated testing, and production builds.
+
+## How we will manage AI coding agents
+
+I recommend keeping these documents updated throughout development:
+
+```
+FinanceTracker/
+│
+├── AGENTS.md
+├── README.md
+│
+├── docs/
+│   ├── requirements/
+│   │   └── product-requirements.md
+│   │
+│   ├── specs/
+│   │   ├── phase-04-spec.md
+│   │   ├── phase-05-spec.md
+│   │   └── ...
+│   │
+│   ├── design/
+│   ├── tasks/
+│   ├── architecture/
+│   ├── decisions/
+│   └── tests/
+```
+
+For each phase, we will generate separate prompts:
+
+1. SPEC review and finalization prompt.
+2. DESIGN generation prompt.
+3. TASK breakdown prompt.
+4. BUILD implementation prompt.
+5. TEST and verification prompt.
+
+We will also maintain a phase completion report so another AI agent can continue development without losing context.
+
+## Development milestones
+
+1. Foundation complete
+
+   Phase 0–4: Environment, specifications, architecture, and application foundation.
+2. Functional finance app
+
+   Phase 5–7: Users can manage transactions, understand their finances, set budgets, and track savings goals.
+3. Intelligent finance app
+
+   Phase 8: The app starts providing meaningful, data-driven savings recommendations.
+4. Production-ready app
+
+   Phase 9: Security, backup, testing, and Android/iOS release.
+
+My recommendation: Keep this 10-phase roadmap as our master roadmap. We should not jump between phases or allow an AI agent to implement future-phase functionality prematurely.
+
+Our immediate next step is to finish the Phase 1 PRS review, resolve open requirements, and formally approve the specification.
