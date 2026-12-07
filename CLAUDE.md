@@ -4,54 +4,48 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Governing rules
 
-Two `AGENTS.md` files apply and must be followed:
+Two `AGENTS.md` files apply and must be followed: `../AGENTS.md` (workspace root) and `./AGENTS.md` (the full project rulebook, ~550 lines). Key points: the **SPEC → DESIGN → TASK → BUILD → TEST** process, no silent scope expansion, local-first (no backend/auth/AI APIs unless specified), money as integer minor units with explicit currency, business logic kept out of components, schema changes only as new migrations, deterministic and explainable recommendations, and conventional commits.
 
-- `../AGENTS.md` (workspace root, `F:\expensendsaving\AGENTS.md`) — the binding development process: **SPEC → DESIGN → TASK → BUILD → TEST**, no silent scope expansion, local-first (no backend/auth/AI APIs unless specified), money as integer minor units with explicit currency, business logic out of components, schema changes only as migrations, deterministic/explainable recommendations, conventional commits. Docs go in `docs/specs/`, `docs/design/`, `docs/tasks/`, `docs/tests/`, `docs/decisions/` (none of these exist yet — create as needed).
-- `./AGENTS.md` — project quick reference (partly stale: it still describes the Expo starter; the app has since gained SQLite storage, a store, and finance screens).
-
-The product spec is `docs/requirements/product-requirements.md` (FR-001…FR-025, NFR-001…NFR-008, financial safety/currency/precision constraints, explicit out-of-scope list). Read the relevant FR section before implementing a feature. `docs/project-context.md` and `docs/architecture/system-architecture.md` are currently empty.
+Where things are documented:
+- `docs/requirements/product-requirements.md` — product spec (FR-001…FR-025, NFR-001…NFR-008, financial safety/currency/precision constraints, out-of-scope list). Read the relevant FR before implementing.
+- `docs/specs/` — feature specs added after the PRS (notifications, security & data portability).
+- `docs/design/` — business-logic and database design.
+- `docs/decisions/ADR-*.md` — architecture decisions. Check them before changing money handling, dates, migrations, navigation, backup/restore, notifications, or PIN/lock.
+- `docs/tasks/` — task plan (`README.md` is the index; `task-registry.md` is the status board; one `phase-*` directory per phase).
+- `docs/release/` — release checklist, store listing, privacy policy.
+- `docs/architecture/system-architecture.md` and `docs/project-context.md` are empty.
 
 ## Commands
 
-```bash
-npm start                 # expo start (project uses expo-dev-client; Expo Go may not work)
-npm run android           # or: npx expo run:android for a native dev build
-npm test                  # Jest, jest-expo preset
-npx jest src/path/to/file.test.ts   # single test file
-npx jest -t "name"        # single test by name
-npm run lint              # expo lint (eslint-config-expo flat config)
-npx tsc --noEmit          # type check (strict)
-npx expo-doctor           # Expo project validation
-```
+The project uses expo-dev-client (Expo Go may not work); `npx expo run:android` makes a native dev build.
 
-Verification expected after changes (per AGENTS.md): `npm test`, `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor`. Add Expo packages with `npx expo install <pkg>`. EAS profiles in `eas.json`: `development` (dev client), `preview` (Android APK), `production`.
+Verification expected after changes (per AGENTS.md): `npm test`, `npx tsc --noEmit`, `npx expo lint`, `npx expo-doctor`. Single test: `npx jest src/domain/budget.test.ts` or `npx jest -t "name"`. Add Expo packages with `npx expo install <pkg>`. EAS profiles in `eas.json`: `development` (dev client), `preview` (Android APK), `production`. OTA updates use expo-updates with `runtimeVersion.policy: appVersion`: a native change requires an `expo.version` bump, otherwise an OTA update can land on an incompatible binary.
 
 ## Stack
 
-Expo SDK 57, React Native 0.86, React 19.2, TypeScript 6 (strict), expo-router (typed routes, React Compiler enabled in `app.json`), expo-sqlite, Zustand, react-hook-form + Zod, date-fns. Path aliases: `@/*` → `src/*`, `@/assets/*` → `assets/*`.
+React Compiler is enabled in `app.json`. Path aliases: `@/*` → `src/*`, `@/assets/*` → `assets/*`. User-facing app name is **eKosh** (package/DB names still say `financetracker`).
 
 ## Architecture
 
-Intended layering (AGENTS.md): **UI → hook/store → service/use case → repository → database**. Current code is close but collapses some layers:
+Layering: **UI (`src/app`, `src/components`) → hooks/stores (`src/hooks`, `src/store`) → services (`src/services`) / pure domain (`src/domain`) → repositories (`src/db`) → expo-sqlite**.
 
-- `src/app/` — expo-router screens: `index.tsx` (dashboard), `transactions.tsx`, `budgets.tsx`, `goals.tsx`, plus starter `explore.tsx`. Root `_layout.tsx` renders `AppTabs` (`src/components/app-tabs.tsx`, `NativeTabs`; `app-tabs.web.tsx` for web). **Only `index` and `explore` are registered as tabs** — new screens must be added to both tab files to be reachable.
-- `src/store/appStore.ts` — single Zustand store holding profile, categories, payment methods, transactions, budgets, goals. Its actions call the repositories and update in-memory state; it also computes derived totals (`getTotals`, `getCategoryTotals`) from in-memory transactions. `load()` seeds defaults and hydrates all slices, but **nothing currently calls it**.
-- `src/db/` — repository layer over expo-sqlite:
-  - `database.ts` — lazy singleton `getDatabase()` that opens `financetracker.db` and runs migrations on first access.
-  - `schema.ts` — `SCHEMA_VERSION` + ordered `MIGRATIONS` array of SQL strings. Each migration inserts its own row into `schema_migrations`. To change the schema, append a new migration and bump `SCHEMA_VERSION`; never edit an existing migration. Note: the runner queries `schema_migrations` before migration 1 creates it, so a fresh database needs that table to exist first.
-  - `transactions.ts`, `budgets.ts`, `goals.ts` — CRUD + row mappers (snake_case columns → camelCase domain types). `budgets.ts`/`goals.ts` also export pure calculators (`computeBudgetStatus`, `computeGoalProgress`) that screens import directly; per AGENTS.md such logic belongs in domain/service functions.
-  - `seed.ts` — default categories/payment methods (`INSERT OR IGNORE`, stable string IDs like `cat_food`, `pm_upi`) and their read queries.
-- `src/utils/money.ts` — `Money = { currency, cents }` with integer-cents arithmetic, currency-mismatch guards, `toCents` (string parse, max 2 decimals), `formatMoney`, `savingsRate`. Use these for all monetary math. DB columns are `*_cents INTEGER` with a `currency TEXT` column (default `INR`). Several store/repository aggregations currently hardcode `'INR'`.
-- `src/components/` — themed primitives (`ThemedText`, `ThemedView`, `ui/button`, `ui/collapsible`), `transaction-form.tsx`, and leftover starter components. Theme tokens in `src/constants/theme.ts`; `use-theme`/`use-color-scheme` hooks have `.web.ts` variants (platform-specific files use `.web.tsx`/`.web.ts` suffixes).
-
-IDs are generated client-side as `${Date.now()}-${random}` strings. Dates are stored as ISO strings and compared lexically in SQL.
+- `src/app/` — expo-router screens. The root `_layout.tsx` is the startup orchestrator. It calls `useAppStore.load()` and `useLockStore.init()`, shows `ErrorScreen` on failure, and handles fonts, splash, lock screen, privacy cover on background, notification setup, analytics init, stale export purge, and the OTA update prompt. Tabs come from `src/components/app-tabs.tsx` (`NativeTabs`) and `app-tabs.web.tsx`: index, transactions, budgets, goals, plus a hidden `settings` stack (`src/app/settings/`). A new tab must be added to **both** tab files.
+- `src/store/appStore.ts` — Zustand store for profile, categories, payment methods, transactions, budgets, goals, notification settings, and `hideAmounts`. Its actions write through repositories, then update state (and refresh scheduled notifications). `src/store/lockStore.ts` holds PIN/biometric lock state.
+- `src/domain/` — pure, unit-tested logic: `budget.ts` (budgets are effective-month versions, ADR-0006), `goals.ts`, `savings.ts`, `overview.ts` (month keys, `DEFAULT_CURRENCY`, dashboard aggregates), plus `recommendations/` (rule engine computed on demand from in-memory store data, ADR-0007/0011), `notifications/` (planner), `export/` (CSV/backup format), and `lock/` (lockout policy). Put new business logic here, not in screens or repositories.
+- `src/services/` — side-effectful orchestration: `data/` (export/restore/erase), `lock/` (PIN hashing in SecureStore, biometrics), `notifications/` (scheduler + background task), `updates/` (OTA check), and `analytics/` (PostHog; a no-op unless `EXPO_PUBLIC_POSTHOG_KEY` is set and the user hasn't opted out).
+- `src/db/` — repositories over expo-sqlite, mapping snake_case rows to camelCase domain types.
+  - `database.ts` — `getDatabase()` lazy singleton (`financetracker.db`). It shares one in-flight open and runs migrations. Before upgrading an existing DB it copies it to `financetracker.pre-v<N>.db`, and deletes the copy on success (ADR-0009).
+  - `schema.ts` — `SCHEMA_VERSION` + ordered `MIGRATIONS`. `migrate.ts` applies each one in a transaction, tracks versions in `schema_migrations`, and throws `DatabaseTooNewError` on downgrade. **Never edit a shipped migration.** `migrate.test.ts` pins a SHA-256 of each one. To change the schema, append a migration, bump `SCHEMA_VERSION`, add its hash, and add a fixture in `src/db/testing/fixtures.ts`.
+  - `seed.ts` — default categories/payment methods with stable IDs (`cat_food`, `pm_upi`), inserted with `INSERT OR IGNORE`.
+- `src/utils/money.ts` — `Money = { currency, cents }` with integer arithmetic, currency-mismatch guards, `toCents` (string parse, max 2 decimals), `formatMoney`, and `savingsRate`. Use it for all monetary math. DB columns are `*_cents INTEGER` + `currency TEXT` (default `INR`). Dates are local calendar dates as ISO strings, compared lexically in SQL (ADR-0003).
+- `src/components/kosh/` — the app's design-system primitives (`KText`, `Card`, `Button`, `Amount`, `ProgressBar`, `StatTile`, `TransactionRow`, `EmptyState`, …). Prefer these over the leftover starter `themed-*` components. Theme tokens are in `src/constants/theme.ts`. Platform-specific files use `.web.ts(x)` suffixes.
 
 ## Tests
 
-Only one test exists: `src/components/themed-text.test.tsx` (snapshot). `tests/` is empty. Co-locate tests with source using `@testing-library/react-native`. expo-sqlite is native, so repository tests need a mock of `expo-sqlite`; pure functions (`money.ts`, `compute*`) can be unit-tested directly. CSS modules are mapped to `identity-obj-proxy` in `jest.config.js`.
+Tests are co-located (`*.test.ts(x)`; `tests/` is unused). Domain and money logic is tested directly. **Repository/migration tests run against real in-memory SQLite** through `src/db/testing/sqliteAdapter.ts` (`createTestDb()`, built on sql.js), which implements the slice of the expo-sqlite async API the repositories use. Use it instead of mocking `expo-sqlite`. CSS modules map to `identity-obj-proxy` in `jest.config.js`.
 
 ## Gotchas
 
-- Do not commit `.expo/`, `expo-env.d.ts`, or generated `ios/`/`android/` folders; don't edit `expo-env.d.ts`.
-- `npm run reset-project` moves starter code to `app-example/` and blanks `src/app/` — destructive to the real screens now in `src/app/`; don't run it.
+- Do not commit `.expo/`, `dist/`, `expo-env.d.ts`, or generated `ios/`/`android/` folders; don't edit `expo-env.d.ts`.
+- `npm run reset-project` moves `src/app/` into `app-example/`. It would wipe the real screens; don't run it.
 - `README.md` is the unmodified create-expo-app README.
