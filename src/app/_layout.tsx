@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import { ApkUpdateSheet } from '@/components/apk-update-sheet';
 import AppTabs from '@/components/app-tabs';
 import { ErrorScreen } from '@/components/kosh/error-screen';
 import { BottomSheet, Button, KText } from '@/components/kosh/kosh';
@@ -14,6 +15,7 @@ import { LockScreen } from '@/components/lock/LockScreen';
 import { GuideHost } from '@/components/onboarding/GuideHost';
 import { Colors } from '@/constants/theme';
 import { shouldShowGuide } from '@/domain/onboarding/content';
+import { useApkUpdate } from '@/hooks/use-apk-update';
 import { useUpdateCheck } from '@/hooks/use-update-check';
 import { registerNotificationTask } from '@/services/notifications/background';
 import {
@@ -71,15 +73,17 @@ export default function TabLayout() {
     if (useLockStore.getState().settings.hideAmountsOnLaunch) useAppStore.setState({ hideAmounts: true });
   }, [isLoaded, lockReady]);
 
-  // Check for an over-the-air update once the app is usable; never blocks startup and fails silently offline.
+  // Check for a new APK and an over-the-air update once the app is usable; never blocks startup and fails silently offline.
   const update = useUpdateCheck();
+  const apkUpdate = useApkUpdate();
   const [updateDismissed, setUpdateDismissed] = useState(false);
   const checkedUpdate = useRef(false);
   useEffect(() => {
     if (!isLoaded || !lockReady || checkedUpdate.current) return;
     checkedUpdate.current = true;
     void update.check();
-  }, [isLoaded, lockReady, update]);
+    void apkUpdate.check();
+  }, [isLoaded, lockReady, update, apkUpdate]);
 
   // Re-lock after the configured time in the background, and cover the screen in the app switcher.
   useEffect(() => {
@@ -156,8 +160,9 @@ export default function TabLayout() {
     <ThemeProvider value={theme}>
       <AnimatedSplashOverlay />
       {locked ? <LockScreen /> : showGuide ? <GuideHost /> : <AppTabs />}
+      <ApkUpdateSheet update={apkUpdate} hidden={locked || showGuide} />
       <BottomSheet
-        visible={update.status === 'ready' && !updateDismissed && !locked && !showGuide}
+        visible={update.status === 'ready' && !updateDismissed && !apkUpdate.visible && !locked && !showGuide}
         title="Update ready"
         onClose={() => setUpdateDismissed(true)}>
         <KText variant="body">A new version has been downloaded. Restart to start using it. Your data stays on this device.</KText>

@@ -2,7 +2,7 @@
   "expo": {
     "name": "eKosh",
     "slug": "FinanceTracker",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/kosh/kosh-icon-1024.png",
     "scheme": "financetracker",
@@ -14,6 +14,7 @@
         "monochromeImage": "./assets/images/kosh/kosh-monochrome-1024.png"
       },
       "allowBackup": false,
+      "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"],
       "predictiveBackGestureEnabled": false,
       "package": "com.kundan2001.kosh"
     },
@@ -65,7 +66,7 @@
       }
     },
     "runtimeVersion": {
-      "policy": "appVersion"
+      "policy": "fingerprint"
     },
     "updates": {
       "url": "https://u.expo.dev/b7e0d3c4-44e0-4512-b35a-516857ff970f"

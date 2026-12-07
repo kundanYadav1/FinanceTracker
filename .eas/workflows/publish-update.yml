@@ -1,0 +1,23 @@
+# Publishes an over-the-air update to installed apps after each merge to main (ADR-0018).
+name: Publish Update
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  test:
+    name: Test
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - run: npm test
+
+  publish:
+    name: Publish to production channel
+    needs: [test]
+    type: update
+    environment: production
+    params:
+      channel: production
+      platform: android
